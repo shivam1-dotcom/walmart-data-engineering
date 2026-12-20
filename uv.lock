@@ -1526,6 +1526,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
+    { name = "jinja2" },
     { name = "moto", extra = ["s3"] },
     { name = "pytest" },
     { name = "ruff" },
@@ -1559,6 +1560,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = ">=7.10,<8" },
+    { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "moto", extras = ["s3"], specifier = ">=5,<6" },
     { name = "pytest", specifier = ">=8,<10" },
     { name = "ruff", specifier = ">=0.12,<1" },

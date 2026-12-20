@@ -6,10 +6,22 @@ x-airflow: &airflow
     dockerfile: airflow/Dockerfile
   image: walmart-airflow:3.4.1
   user: "${AIRFLOW_UID:-50000}:0"
+  init: true
+  stop_grace_period: 45s
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
   environment: &common-env
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__PARALLELISM: "2"
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__HIDE_SENSITIVE_VAR_CONN_FIELDS: "true"
+    AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: "1"
+    AIRFLOW__CORE__TEST_CONNECTION: Disabled
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "portfolio:admin"
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
@@ -31,7 +43,7 @@ x-ready: &ready
 
 services:
   metadata:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     environment:
       POSTGRES_USER: airflow
       POSTGRES_DB: airflow
@@ -47,7 +59,7 @@ services:
 
   airflow-init:
     <<: *airflow
-    command: db migrate
+    command: ["bash", "-euc", "airflow db migrate && airflow db check"]
     depends_on:
       metadata:
         condition: service_healthy
