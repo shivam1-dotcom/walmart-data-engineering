@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from databricks_notebooks.config.sources import identifier
+from databricks_notebooks.shared.events import event
 from databricks_notebooks.shared.local_spark import local_session
 from databricks_notebooks.shared.target import Target
 from scripts.warehouse import DATABASE, LOCAL, PROJECT, run_dbt
@@ -58,7 +59,7 @@ def verify(spark, conn, workspace: Path, manifest: dict) -> dict:
                 raise ValueError(f"Columns differ for {key}")
             if not frame.exceptAll(expected).isEmpty() or not expected.exceptAll(frame).isEmpty():
                 raise ValueError(f"Spark and dbt-local disagree on {key}")
-        print(f"{key}: {counts[node['name']]} rows", flush=True)
+        event("spark_sql", table=node["name"], count=counts[node["name"]])
 
     checked = 0
     for key, node in nodes.items():

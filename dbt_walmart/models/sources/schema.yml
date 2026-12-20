@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: bronze
-    schema: walmart_bronze
+    schema: "{{ env_var('RETAIL_BRONZE_SCHEMA', 'walmart_bronze') }}"
     description: Latest versions from retail PostgreSQL and the active lookup release.
     tables:
       - name: stores

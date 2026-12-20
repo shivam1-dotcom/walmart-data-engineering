@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 
 def identifier(value: str) -> str:
-    if not re.fullmatch("[A-Za-z_][A-Za-z0-9_]*", value):
-        raise ValueError(f"Invalid SQL identifier: {value!r}")
+    if not isinstance(value, str) or not re.fullmatch("[A-Za-z_][A-Za-z0-9_]{0,62}", value):
+        raise ValueError("Invalid SQL identifier. Use 1 to 63 letters, digits or underscores.")
     return value
 
 

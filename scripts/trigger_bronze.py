@@ -10,10 +10,20 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from databricks.sdk import WorkspaceClient
-from databricks.sdk.service.jobs import RunResultState
+from databricks.sdk.errors import OperationFailed
+from databricks.sdk.service.jobs import RunLifeCycleState, RunResultState
 from dotenv import dotenv_values
 
+from databricks_notebooks.config.runtime import (
+    DEFAULT_BRONZE,
+    overlap,
+    pg_connection,
+    validate_input,
+    validate_lookup,
+    workspace,
+)
 from databricks_notebooks.config.sources import identifier
+from databricks_notebooks.shared.events import event, operation
 from databricks_notebooks.shared.lookups import read_release
 from databricks_notebooks.shared.staging import stage, upload_volume
 
@@ -25,18 +35,8 @@ def settings() -> dict[str, str]:
     values = dotenv_values(path, interpolate=False)
     config = {key: value for key, value in values.items() if value}
     config.update({key: value for key, value in os.environ.items() if value})
-    for field in (
-        "DATABRICKS_HOST",
-        "DATABRICKS_CATALOG",
-        "DATABRICKS_JOB_ID",
-        "DATABRICKS_HTTP_PATH",
-        "DATABRICKS_TOKEN",
-    ):
-        if not config.get(field):
-            raise ValueError(f"Set {field} for unattended Databricks runs")
-    if not re.fullmatch(r"https://[A-Za-z0-9.-]+/?", config["DATABRICKS_HOST"]):
-        raise ValueError("Use the HTTPS workspace origin without a path")
-    if not re.fullmatch(r"[1-9][0-9]*", config["DATABRICKS_JOB_ID"]):
+    workspace(config, unattended=True)
+    if not re.fullmatch(r"[1-9][0-9]*", config.get("DATABRICKS_JOB_ID", "")):
         raise ValueError("The job ID must be a positive integer")
     return config
 
@@ -51,24 +51,21 @@ def parameters(config: Mapping[str, str]) -> dict[str, str]:
         raise ValueError(
             "Choose one input: an uploaded batch, a UC connection or WALMART_STAGE_URL"
         )
-    if batch and not re.fullmatch(r"/Volumes/(?:[A-Za-z0-9_-]+/){3}[A-Za-z0-9_-]+", batch):
-        raise ValueError("The input must be a batch directory under a Unity Catalog volume")
-    if jdbc and (not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", jdbc) or not lookup):
-        raise ValueError("Use a UC connection name and a governed lookup path")
-    if lookup and not re.fullmatch(
-        r"(?:s3://[a-z0-9][a-z0-9.-]+|/Volumes/[A-Za-z0-9_-]+)(?:/[a-zA-Z0-9_-]+)+", lookup
-    ):
-        raise ValueError("Expected a governed lookup path without embedded credentials")
+    if auto_stage:
+        pg_connection(auto_stage)
+        validate_lookup(lookup)
+    else:
+        validate_input(batch, jdbc, lookup)
     return {
         "catalog": catalog,
-        "schema": "walmart_bronze",
+        "schema": identifier(config.get("RETAIL_BRONZE_SCHEMA", DEFAULT_BRONZE)),
         "batch_path": batch,
         "jdbc_connection": jdbc,
         "lookup_path": lookup,
         "backfill_start": "",
         "backfill_end": "",
         "backfill_tables": "",
-        "overlap_minutes": "5",
+        "overlap_minutes": str(overlap(config.get("RETAIL_OVERLAP_MINUTES", "5"))),
     }
 
 
@@ -79,7 +76,11 @@ def stage_once(files, url: str, catalog: str, run_key: str, state: Path) -> str:
     state.mkdir(parents=True, exist_ok=True)
     marker = state / f"{run_key}.txt"
     if marker.exists():
-        return marker.read_text(encoding="utf-8")
+        existing = marker.read_text(encoding="utf-8")
+        validate_input(existing, "", "")
+        if not existing.startswith(f"/Volumes/{catalog}/walmart_landing/retail/"):
+            raise ValueError("Upload marker belongs to a different catalog")
+        return existing
     volume = f"/Volumes/{catalog}/walmart_landing/retail"
     with TemporaryDirectory() as scratch:
         folder = Path(scratch) / f"airflow_{uuid4().hex}"
@@ -113,28 +114,42 @@ def trigger(client, config: Mapping[str, str], run_id: str, attempt: int) -> int
             job_parameters=params,
             idempotency_token=digest(f"{key}|{number}"),
         )
-        run = handle.result(timeout=timedelta(minutes=35))
+        try:
+            run = handle.result(timeout=timedelta(minutes=35))
+        except OperationFailed:
+            # The SDK raises on INTERNAL_ERROR. Only a confirmed terminal state is retryable.
+            run = client.jobs.get_run(run_id=handle.response.run_id)
+            if not run.state or run.state.life_cycle_state != RunLifeCycleState.INTERNAL_ERROR:
+                raise
+            event("databricks", run_id=run.run_id, status="internal_error", attempt=number)
+            continue
         status = run.state.result_state if run.state else None
         if status == RunResultState.SUCCESS:
-            print(f"Databricks Bronze run {run.run_id} succeeded")
+            event("databricks", run_id=run.run_id, status="succeeded", attempt=number)
             return run.run_id
         # An unknown state is unsafe to resubmit. A subsequent retry will reattach.
         if status is None:
             raise RuntimeError(f"Databricks run {run.run_id} has no final result")
-        print(f"Databricks run {run.run_id} returned {status.value}")
+        event("databricks", run_id=run.run_id, status=status.value, attempt=number)
     raise RuntimeError("Bronze ingestion did not succeed. Downstream dbt is blocked.")
 
 
 def main() -> None:
     config = settings()
     client = WorkspaceClient(host=config["DATABRICKS_HOST"], token=config["DATABRICKS_TOKEN"])
-    trigger(
-        client,
-        config,
-        os.getenv("WALMART_RUN_ID") or str(uuid4()),
-        int(os.getenv("WALMART_TRY_NUMBER", "1")),
-    )
+    with operation("trigger_bronze"):
+        trigger(
+            client,
+            config,
+            os.getenv("WALMART_RUN_ID") or str(uuid4()),
+            int(os.getenv("WALMART_TRY_NUMBER", "1")),
+        )
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        raise SystemExit(
+            f"Bronze job failed ({type(exc).__name__}). Inspect the private run."
+        ) from None

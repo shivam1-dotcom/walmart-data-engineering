@@ -9,6 +9,8 @@ from dotenv import dotenv_values
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from databricks_notebooks.config.runtime import pg_connection
+
 BASE = Path(__file__).resolve().parent
 TABLES = ("stores", "customers", "products", "orders", "order_items")
 
@@ -22,7 +24,9 @@ def connect() -> psycopg.Connection:
     url = os.environ.get("DATABASE_URL") or config.get("DATABASE_URL")
     if not url:
         raise SourceError("Set DATABASE_URL in .env or start the local PostgreSQL helper.")
-    return psycopg.connect(url, connect_timeout=10, application_name="walmart_source")
+    return psycopg.connect(
+        pg_connection(url), connect_timeout=10, application_name="walmart_source"
+    )
 
 
 def lock_setup(conn: psycopg.Connection) -> None:
