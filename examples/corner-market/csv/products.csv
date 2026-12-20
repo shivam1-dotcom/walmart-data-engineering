@@ -1,0 +1,4 @@
+product_id,sku,product_name,brand,category_code,unit_price,unit_cost,is_active,created_at,updated_at
+1,CM-B,Bread,Corner,BAKERY,4.00,2.00,true,2024-01-01T00:00:00Z,2024-01-01T00:00:00Z
+2,CM-P,Pasta,Corner,PANTRY,3.50,2.00,true,2024-01-01T00:00:00Z,2024-01-01T00:00:00Z
+3,CM-H,Hand towel,Corner,HOME,10.00,7.50,true,2024-01-01T00:00:00Z,2024-01-01T00:00:00Z

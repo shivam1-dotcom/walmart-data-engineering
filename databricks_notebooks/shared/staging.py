@@ -117,6 +117,11 @@ def stage(
         validate_csv(spec, lookups[spec.filename])
         (directory / spec.filename).write_bytes(lookups[spec.filename])
     manifest = extract(conn, directory, start, source_schema=source_schema)
+    return finish_batch(directory, manifest, lookups)
+
+
+def finish_batch(directory: Path, manifest: dict, lookups: dict[str, bytes]) -> dict:
+    """Publish a completion marker only after every payload has been written."""
     manifest["release"] = release_id(lookups)
     manifest["files"] = {name: checksum(directory / name) for name in filenames()}
     # This file is the completion marker and is always written or uploaded last.

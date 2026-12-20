@@ -1,0 +1,3 @@
+store_id,store_number,store_type,city,state_code,postal_code,time_zone,is_active,created_at,updated_at
+1,CM-01,neighborhood_market,Portland,OR,97204,America/Los_Angeles,true,2020-01-01T00:00:00Z,2020-01-01T00:00:00Z
+2,CM-02,neighborhood_market,Portland,ME,04101,America/New_York,true,2020-02-01T00:00:00Z,2020-02-01T00:00:00Z
