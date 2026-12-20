@@ -1,215 +1,192 @@
 # Walmart retail data engineering
 
-A portfolio project that follows synthetic US retail orders from checkout to analytics. It is independent of Walmart. All stores, products, customers and transactions are fictional.
+**PostgreSQL → PySpark and Delta Lake → dbt → retail analytics**
 
-**Implemented** · [VS Code environment](docs/step-01-setup.md) · [PostgreSQL source](docs/step-02-postgresql.md) · [Spark and Delta ingestion](docs/step-03-bronze.md)
+This independent portfolio follows 20,000 synthetic checkouts from an operational database to a star schema and an interactive BI report. It demonstrates incremental loading, retry-safe backfills, historical pricing and customer attributes, order-level reconciliation and orchestration. All transactions, stores, products and customers are fictional.
 
-**Verified locally** · PostgreSQL 18, PySpark 4, Delta Lake, CSV lookups, safe retries, backfills and reconciliation. S3 and Databricks are configured through optional cloud paths. Live deployment requires your own credentials and workspace access.
+[Quick preview](#preview-without-a-database) · [Local pipeline](#run-the-full-local-pipeline) · [Databricks](docs/step-03-bronze.md#run-on-databricks) · [dbt](docs/step-04-dbt.md) · [Airflow](docs/step-05-airflow.md) · [Interview guide](#interview-talking-points)
 
-**Next milestones** · dbt Silver and Gold models, SCD Type 2 snapshots and Airflow orchestration through Docker Compose.
+![2025 retail sales dashboard showing sales, margin, monthly seasonality, channel mix and store results](docs/images/sales-overview.png)
 
-## First result
+## Results from the 2025 sample
 
-In the default 2025 sample, **18,806 completed orders** account for **$829,283.04** in pre-tax merchandise sales. The [reconciliation query](sql_source/validation/sales_summary.sql) uses the price paid on each line and excludes cancelled, returned and pending orders.
+| Completed orders | Units | Gross sales | Discounts | Net sales | Gross profit | Average basket |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18,806 | 110,339 | $851,477.70 | $22,194.66 | **$829,283.04** | $233,173.85 | $44.10 |
 
-| Source table | Grain | Baseline rows |
-| --- | --- | ---: |
-| `retail.stores` | One store | 12 |
-| `retail.customers` | One customer | 2,000 |
-| `retail.products` | One SKU | 240 |
-| `retail.orders` | One checkout | 20,000 |
-| `retail.order_items` | One product line in a checkout | 80,951 |
+November led with **$122,768.11** in net sales, followed by December at **$120,113.90**. The [generator](sql_source/seed/generate.py) deliberately gives the holiday period extra weight. Electronics led sales, while grocery led unit volume. These are observations about the synthetic sample.
 
-## Run locally in VS Code
+All 80,951 lines remain available for status analysis. Only the 76,089 lines on completed orders contribute to sales. A returned or cancelled basket contributes zero, as does a pending order. Discounts, unit prices and costs come from the transaction. The dashboard groups dates in the fulfilling store's time zone.
 
-Use Windows x64, Git and Python 3.13. Start in the repository root. The [setup guide](docs/step-01-setup.md) covers tool installation. To run on an existing PostgreSQL or Neon database instead, follow [the connection instructions](docs/step-02-postgresql.md#use-an-existing-postgresql-or-neon-database).
+## Preview without a database
+
+Clone the private repository with an authorized GitHub account, or extract the source ZIP. Open the folder containing `pyproject.toml` in VS Code. These commands use Windows PowerShell from the project root.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\setup.ps1
-$py = ".\.venv\Scripts\python.exe"
-& $py scripts/local_postgres.py start
-& $py -m sql_source init
-& $py -m sql_source seed
-& $py -m sql_source validate
+py -3.13 -m scripts.report --sample
+Invoke-Item .\data\generated\retail-sales.html
 ```
 
-The first Windows startup downloads and verifies the PostgreSQL 18.7 archive from EDB. It creates a loopback-only server, a database and an application login. Check the target first if you already have `DATABASE_URL` set. No cloud account is needed for these commands.
+The sample requires only Python's standard library. Choose a month, region or fulfillment channel, then switch the category ranking between sales and units. Open **Pipeline** to inspect source counts, quality results and recognized revenue by status. [Preview that view](docs/images/pipeline.png). The report is a self-contained file with no network dependencies. Only tested aggregates are in [the sample](dashboard/sample.json).
 
-Initialization and seeding are safe to repeat. A second seed with the same settings reports `"loaded": false`. Seven integrity checks should each report zero violations.
-
-## Load Bronze with Spark
-
-The optional Windows runner uses a project-local Java 21 installation. The first run downloads Spark and its dependencies. Leave the local PostgreSQL server running.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\setup-spark.ps1
-& $py -m databricks_notebooks local
-& $py -m databricks_notebooks verify
-```
+## Architecture
 
 ```mermaid
-flowchart LR
-    PG[(PostgreSQL)] -->|JDBC| SP[PySpark]
-    PG -->|Repeatable-read Parquet| V[Unity Catalog volume]
-    CSV[Two lookup CSVs] -->|Local| SP
-    CSV --> S3[(Private S3)]
-    S3 -->|Staged download| V
-    S3 -->|Governed read| SP
-    V --> SP
-    SP -->|Merge by key and timestamp| D[(Five Bronze Delta tables)]
-    SP -->|Validate and replace| L[(Two lookup Delta tables)]
-    D --> LOG[Successful batch log]
-    L --> LOG
-    LOG -->|Next lower bound| SP
+flowchart TD
+    PG[(PostgreSQL or Neon)] -->|JDBC or staged Parquet| SP
+    CSV[Two curated lookup CSVs] --> S3[(Private S3 release)]
+    S3 -->|Governed read or staged download| SP
+    CSV -->|Offline option| SP
+    SP[PySpark ingestion] -->|Key and timestamp MERGE| B[(Bronze Delta tables)]
+    B -->|Successful boundaries| W[(Watermark log)]
+    W -.->|Next window| SP
+    B --> H[dbt customer and product snapshots]
+    B --> S[Silver technical models]
+    S --> E[Ephemeral business logic]
+    H --> E
+    E --> G[Gold dimensions and line fact]
+    G --> O[Gold sales OBT]
+    O --> BI[BI queries and dashboard]
+    A[Airflow LocalExecutor] -.->|Trigger and wait| SP
+    A -.->|Snapshot then run then test| H
 ```
 
-The routes are alternatives. The local test used PostgreSQL JDBC and the checked-in CSVs. The [cloud guide](docs/step-03-bronze.md) covers serverless compute, staged transfers, and direct reads through governed connections.
+| Component | Databricks route | Verified local route |
+| --- | --- | --- |
+| Source | Reachable PostgreSQL or staged extract | Project-local PostgreSQL 18.7 on loopback |
+| Lookups | S3 release or managed volume | Checked-in CSVs, with S3 behavior tested using Moto |
+| Lakehouse | Serverless notebook job and Unity Catalog managed Delta | Spark 4 and local Delta tables using the same ingestion code |
+| Transformation | dbt-databricks and a SQL warehouse | dbt-duckdb reading a transactional copy of Delta, plus Databricks-compiled queries checked in Spark |
+| Orchestration | Airflow on Docker Compose calls the Databricks Jobs API | DAG imports, dependency checks and local task commands executed independently of the scheduler |
+| Consumption | SQL against the star schema or OBT | Self-contained report generated from `obt_sales` |
 
-| Observed run | Source rows in scope | Logical changes | Cursor result |
-| --- | ---: | ---: | --- |
-| Baseline | 103,203 retail records and 19 lookups | 103,222 | Five initialized |
-| Retry | 0 retail records and 19 lookups | 0 | Five advanced |
-| November 2025 backfill | 2,914 orders and 11,940 lines | 0 | All preserved |
+The local path needs no cloud credentials. Databricks Free Edition has [serverless and networking restrictions](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations). Use the staged volume route when PostgreSQL or S3 cannot be reached from the workspace. AWS storage and requests can incur [charges](https://aws.amazon.com/s3/pricing/).
 
-An independent reader compared every business column in the seven local Delta tables with PostgreSQL or its CSV source. The [failure recovery test](tests/test_bronze_spark.py) also changes two customer and product versions and inserts sales in a disposable database.
+## Run the full local pipeline
 
-## PostgreSQL source model
+Start with Windows x64, Git for Windows and Python 3.13 with the Windows launcher. The first run downloads locked dependencies, a verified PostgreSQL distribution, Java 21 and Spark. Allow several GB of disk space. The [setup guide](docs/step-01-setup.md) includes prerequisite commands.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\run-local.ps1 -CheckSparkSql
+Invoke-Item .\data\generated\retail-sales.html
+```
+
+The wrapper starts the bundled PostgreSQL server on `127.0.0.1:55432`, pins the source connection to that instance for its child processes, applies migrations, loads missing seed data, validates the source, ingests and reconciles Delta, runs dbt, and rebuilds the dashboard. Omit `-CheckSparkSql` to skip the extra cross-engine check. In VS Code **Terminal → Run Task → Retail: Run local pipeline** runs the shorter version. A repeated run preserves the seed and snapshot history.
+
+The local runner leaves the database running for inspection. To stop it without deleting data, run `.\.venv\Scripts\python.exe scripts/local_postgres.py stop`. For Neon or another existing database, use [the manual setup](docs/step-02-postgresql.md#use-an-existing-postgresql-or-neon-database).
+
+### Build one layer at a time
+
+| Step | Read | What to verify |
+| --- | --- | --- |
+| 1 | [VS Code, Git and dependencies](docs/step-01-setup.md) | Locked Python environment and ignore rules |
+| 2 | [Source and synthetic seed](docs/step-02-postgresql.md) | Five business tables, seven integrity checks, deterministic totals |
+| 3 | [Spark ingestion and S3](docs/step-03-bronze.md) | Seven Delta tables, logged watermarks, backfill and interrupted-run recovery |
+| 4 | [dbt and BI](docs/step-04-dbt.md) | Two snapshots, seven Silver tables, four ephemeral models, six Gold tables |
+| 5 | [Airflow and Docker](docs/step-05-airflow.md) | A local replay DAG and a Databricks ingestion DAG with retries |
+| 6 | [Report generator](scripts/report.py) and [aggregation SQL](dashboard/aggregate.sql) | Distinct baskets, category totals, cents and status reconciliation |
+
+### Data contracts
+
+| Table | Grain | Baseline rows |
+| --- | --- | ---: |
+| `retail.stores` | Physical store | 12 |
+| `retail.customers` | Shopper | 2,000 |
+| `retail.products` | SKU | 240 |
+| `retail.orders` | Checkout | 20,000 |
+| `retail.order_items` | Product line within an order | 80,951 |
+| `category_map` and `state_regions` | Unique mapping code | 8 and 11 |
+| `dim_customer` and `dim_product` | Version of a shopper or product | 2,000 and 240 initially |
+| `dim_date` and `dim_store` | Trading date or store | 365 and 12 |
+| `fct_sales` and `obt_sales` | One row per order item | 80,951 each |
+
+The [DDL](sql_source/ddl/001_retail.sql) defines constraints and timestamp triggers. The [source registry](databricks_notebooks/config/sources.py) defines the data types, keys and timestamps used during ingestion. The [Gold schema](dbt_walmart/models/gold/schema.yml) documents measures and dimension references.
 
 ```mermaid
 erDiagram
-    STORES ||--o{ CUSTOMERS : "home store"
+    STORES ||--o{ CUSTOMERS : home_store
     STORES ||--o{ ORDERS : fulfills
     CUSTOMERS ||--o{ ORDERS : places
     ORDERS ||--|{ ORDER_ITEMS : contains
     PRODUCTS ||--o{ ORDER_ITEMS : identifies
-    STORES {
-        bigint store_id PK
-        string store_number UK
-        string time_zone
-    }
-    CUSTOMERS {
-        bigint customer_id PK
-        bigint home_store_id FK
-        string email UK
-        boolean is_member
-    }
-    PRODUCTS {
-        bigint product_id PK
-        string sku UK
-        string category_code
-        decimal unit_price
-    }
-    ORDERS {
-        bigint order_id PK
-        bigint customer_id FK
-        bigint store_id FK
-        timestamp ordered_at
-        string status
-    }
-    ORDER_ITEMS {
-        bigint order_item_id PK
-        bigint order_id FK
-        bigint product_id FK
-        int quantity
-        decimal unit_price
-        decimal discount_amount
-        decimal line_total
-    }
 ```
 
-The diagram shows selected fields. The [full DDL](sql_source/ddl/001_retail.sql) defines checks, foreign keys and indexes. Every table includes timezone-aware `created_at` and `updated_at` columns. The database advances `updated_at` on writes. A composite index on the timestamp and primary key supports paging when several rows share a timestamp.
+## Verify the project
 
-## What to inspect
+Run after the full local setup with PostgreSQL running. Opt-in integration tests create separate databases and temporary Delta and DuckDB files. The normal `pytest` invocation skips the service-dependent tests.
 
-| Question | Where to look |
-| --- | --- |
-| How does a seed retry avoid duplicating sales? | [Seed loader](sql_source/seed/load.py) and [migration history](sql_source/database.py) |
-| How do timezone, membership and seasonality affect sales? | [Generator](sql_source/seed/generate.py) and [catalog](sql_source/seed/catalog.py) |
-| What happens if a batch fails or a SKU price changes? | [PostgreSQL integration tests](tests/test_postgres.py) |
-| How are the expected dollar amounts reproduced? | [Step 2 walkthrough](docs/step-02-postgresql.md#reconcile-the-baseline) |
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+$env:WALMART_TEST_LOCAL = "1"
+$env:WALMART_TEST_SPARK = "1"
+$env:WALMART_TEST_WAREHOUSE = "1"
+try {
+    & $py -m pytest -q
+} finally {
+    Remove-Item Env:WALMART_TEST_LOCAL, Env:WALMART_TEST_SPARK, Env:WALMART_TEST_WAREHOUSE
+}
+.\.venv\Scripts\ruff.exe check sql_source databricks_notebooks scripts tests airflow
+& $py -m scripts.warehouse check
+& $py -m scripts.check_spark_sql
+```
+
+The reference build passed **115 dbt tests**. Local Spark ran the same 115 compiled SQL checks and matched all six Gold tables against the DuckDB output. This includes [per-line reconciliation](dbt_walmart/tests/reconcile_bronze_to_gold.sql), [SCD intervals](dbt_walmart/macros/quality.sql), [payment and status checks](dbt_walmart/models/silver/technical/schema.yml) and [money calculations](dbt_walmart/tests/check_line_amounts.sql).
+
+Docker Compose configuration and the Airflow DAGs were validated separately. Live AWS, Databricks, and a running container scheduler require their respective accounts or runtimes. [The orchestration guide](docs/step-05-airflow.md) covers deployment, triggers, secrets and recovery.
 
 ## Repository layout
 
 ```text
 walmart-data-engineering/
-├── .vscode/                       Interpreter and extension recommendations
+├── .vscode/                        Interpreter, task and extension settings
 ├── airflow/
-│   ├── dags/
-│   ├── include/
-│   └── tests/
+│   ├── dags/walmart_retail.py       Cloud ingestion and local replay DAGs
+│   ├── include/                     Blank runtime configuration
+│   ├── tests/                       Real Airflow SDK checks
+│   └── Dockerfile                   Airflow image with a separate dbt environment
+├── dashboard/                       SQL, aggregate sample and offline presentation
 ├── data/
-│   ├── generated/                 Ignored synthetic exports
-│   ├── landing/                   Ignored local extracts
-│   └── lookups/                   Product department and store region CSVs
+│   ├── generated/                   Ignored local reports
+│   ├── landing/                     Ignored staging batches
+│   └── lookups/                     Category and state mappings
 ├── databricks_notebooks/
-│   ├── __main__.py                Local, S3 and volume commands
-│   ├── bronze_job.py              Databricks notebook entry point
-│   ├── setup_unity.sql            Schema and managed volume
-│   ├── check_bronze.sql           Operational and reconciliation queries
-│   ├── config/sources.py          Source and lookup registry
-│   ├── ingestion/                 Readers, run planning and writes
-│   ├── shared/                    Time windows, staging and Delta targets
-│   └── verify.py                  Independent local validation
+│   ├── config/                      Table contracts
+│   ├── ingestion/                   Readers, validation, incremental jobs
+│   ├── shared/                      Delta target, UTC windows and staging
+│   ├── bronze_job.py                Notebook entry point
+│   ├── setup_unity.sql              Schema and managed volume setup
+│   └── check_bronze.sql             Operational checks
 ├── dbt_walmart/
-│   ├── analyses/
-│   ├── macros/
+│   ├── analyses/                    Monthly sales query
+│   ├── macros/                      Incremental selection, calendar, SCD and tests
 │   ├── models/
-│   │   ├── sources/
-│   │   ├── silver/
-│   │   │   ├── technical/
-│   │   │   └── business/
-│   │   └── gold/
-│   │       ├── dimensions/
-│   │       ├── facts/
-│   │       └── obt/
-│   ├── snapshots/
-│   └── tests/
-├── docs/
-│   ├── step-01-setup.md
-│   ├── step-02-postgresql.md
-│   └── step-03-bronze.md
-├── scripts/
-│   ├── local_postgres.py
-│   ├── publish.ps1
-│   ├── setup-spark.ps1
-│   └── setup.ps1
-├── sql_source/
-│   ├── __main__.py                Command line interface
-│   ├── database.py                Migrations and validation
-│   ├── ddl/001_retail.sql
-│   ├── seed/
-│   │   ├── catalog.py
-│   │   ├── generate.py
-│   │   ├── load.py
-│   │   └── rows.py
-│   └── validation/
-│       ├── checks.sql
-│       └── sales_summary.sql
-├── tests/
-│   ├── conftest.py
-│   ├── test_bronze.py
-│   ├── test_bronze_spark.py
-│   ├── test_generator.py
-│   ├── test_postgres.py
-│   └── test_setup.py
+│   │   ├── sources/                 Bronze contracts
+│   │   ├── silver/                  technical/ and business/
+│   │   └── gold/                    dimensions/, facts/ and obt/
+│   ├── snapshots/                   Customer and product history
+│   ├── tests/                       Singular reconciliation tests
+│   ├── dbt_project.yml
+│   └── profiles.yml.example         Credential-free template
+├── docs/                            Setup, operating guides and report screenshots
+├── scripts/                         Setup, validation, job and reporting commands
+├── sql_source/                      Migrations, Python seed and validation SQL
+├── tests/                           Python and integration tests
 ├── .env.example
-├── .gitignore
+├── databricks.yml                   Serverless job bundle
+├── docker-compose.yml
 ├── pyproject.toml
-├── uv.lock
-└── README.md
+└── uv.lock
 ```
 
-## Test and stop
+## Interview talking points
 
-After both setup commands, keep the local server running for the integration tests. They create and remove a dedicated temporary database on that local server. Without the opt-in flag, pytest runs only the offline tests.
+- **How do you avoid missing late sales?** Bronze overlaps successive time windows and merges by primary key and update timestamp. Silver compares each key to its own version. The [history test](tests/test_warehouse.py) proves that a missing older row can return even after newer orders arrive.
+- **What happens if only part of a batch lands?** Delta commits individual tables. The pipeline records all new watermarks together only after the entire batch succeeds. The [failure test](tests/test_bronze_spark.py) stops a merge partway through and verifies that the retry finishes without duplicating a sale.
+- **How do you keep old prices correct?** The order line stores the actual checkout price and cost. Type 2 history supplies the attributes in effect at the sale instant. Sales before the earliest observed version carry an explicit estimate flag.
+- **Why keep a star and an OBT?** The star exposes conformed dimensions and a consistent line grain. The OBT removes repeated BI joins. Both retain the same 80,951 keys. A custom test checks the amounts line by line.
+- **Where can totals mislead?** Summing distinct basket counts across categories double-counts mixed baskets. The dashboard aggregates baskets separately from category amounts. It computes margin from total dollars.
+- **What would change at higher volume?** Capture database log changes for hard deletes and intervening versions, prune incremental scans using change batches, and publish validated Gold tables through a controlled view switch. The current timestamp approach can miss transactions that outlive its overlap.
 
-```powershell
-$env:WALMART_TEST_LOCAL = "1"
-$env:WALMART_TEST_SPARK = "1"
-.\.venv\Scripts\python.exe -m pytest -q
-Remove-Item Env:WALMART_TEST_LOCAL, Env:WALMART_TEST_SPARK
-.\.venv\Scripts\ruff.exe check sql_source databricks_notebooks scripts tests
-.\.venv\Scripts\python.exe scripts/local_postgres.py stop
-```
+## Keep secrets local
 
-The database persists between restarts. Keep `.env`, `.local/` and `.tools/` private. After committing reviewed files, use [the GitHub instructions](docs/step-01-setup.md#5-publish-the-initial-commit-once) to publish to your own private repository.
+Only blank credential templates belong in Git. The project ignores local databases, cloud configuration, staged extracts, dbt artifacts and runtime secrets. The Docker build uses an allowlist. Use synthetic inputs for the included demo and review any replacement data before sharing an exported report.

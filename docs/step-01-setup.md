@@ -2,7 +2,7 @@
 
 [Project layout](../README.md#repository-layout) · [Setup script](../scripts/setup.ps1) · [Tests](../tests/test_setup.py)
 
-**Goal** — Open the scaffold in VS Code and reproduce the same local dbt and Python environment from a clean Git checkout. No database, bucket, cluster or Airflow service is required yet.
+**Goal** — Open the project in VS Code and reproduce the same local dbt and Python environment from a clean Git checkout. No database, bucket, cluster or Airflow service is required yet.
 
 ## 1. Check prerequisites
 
@@ -97,6 +97,8 @@ The adapter currently emits Pydantic deprecation warnings during import. The ver
 
 ## 5. Publish the initial commit once
 
+Skip the initial publication steps if you cloned this repository. For an existing checkout, confirm the destination with `git remote -v` before a normal `git push origin main`.
+
 The [publishing script](../scripts/publish.ps1) checks the current branch and tracked history, prompts for GitHub CLI sign-in if needed, and publishes a clean local `main` to the signed-in account's private `walmart-data-engineering` repository. It verifies the remote commit hash. Run it only when you intend to push. If GitHub CLI is missing, install it with `winget install --id GitHub.cli --exact` and reopen PowerShell.
 
 ```powershell
@@ -117,7 +119,7 @@ git log -1 --oneline
 git ls-files
 ```
 
-Review the tracked files. Only the empty `.env.example` template belongs in Git. With a local commit and no existing origin, use [GitHub CLI repository creation](https://cli.github.com/manual/gh_repo_create) once.
+Review the tracked files. Track only credential-free templates such as `.env.example`, `profiles.yml.example` and `runtime.env.example`. With a local commit and no existing origin, use [GitHub CLI repository creation](https://cli.github.com/manual/gh_repo_create) once.
 
 ```powershell
 & $gh repo create walmart-data-engineering --private --source=. --remote=origin --push
@@ -128,7 +130,7 @@ git ls-remote origin refs/heads/main
 
 The local and remote hashes should match. If a repository with this name already exists, inspect it first. Do not force-push over existing history. For later commits, configure your own project-local Git name and verified or GitHub-provided no-reply email if you have no defaults.
 
-## 6. Plan the remaining tools
+## 6. Prepare the optional services
 
 - **PostgreSQL** — Choose local PostgreSQL or Neon when building the source. The local environment includes Psycopg and Faker. Keep the connection string in the ignored `.env`.
 - **S3** — Boto3 is installed. Use a private bucket and an AWS profile later. Review [S3 pricing](https://aws.amazon.com/s3/pricing/) and your free usage allowance before creating resources. Step 1 has no AWS usage.

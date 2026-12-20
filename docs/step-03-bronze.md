@@ -158,4 +158,6 @@ try {
 .\.venv\Scripts\ruff.exe check sql_source scripts databricks_notebooks tests
 ```
 
-The full run includes 53 tests. The Spark test uses a disposable database and temporary Delta tables. It validates a changed customer, changed price, new sale, duplicate replay, stale product backfill and recovery from an interrupted merge. Moto simulates S3. The volume tests verify SDK calls and the completion marker without sending data to the cloud. Adapter deprecation warnings from the dbt environment can appear.
+The Spark test uses a disposable database and temporary Delta tables. It validates a changed customer, changed price, new sale, duplicate replay, stale product backfill and recovery from an interrupted merge. Moto simulates S3. The volume tests verify SDK calls and the completion marker without sending data to the cloud. Adapter deprecation warnings from the dbt environment can appear.
+
+Continue to [Step 4](step-04-dbt.md) to build the star and BI tables, then [Step 5](step-05-airflow.md) for the orchestrated workflows.

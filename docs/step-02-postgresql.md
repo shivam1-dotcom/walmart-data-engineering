@@ -123,6 +123,6 @@ try {
 & $py scripts/local_postgres.py stop
 ```
 
-With the local server running the suite includes 28 tests. The integration fixture creates a randomly named test database, rolls back each test and removes that test database when finished. The tests include a second full 20,000-order load. For this Step 2 subset, 14 offline tests run without the flag and the PostgreSQL tests skip. See [Step 3](step-03-bronze.md) for the complete pipeline suite. Adapter deprecation warnings from Step 1 may appear.
+With the local server running the suite includes 28 tests. The integration fixture creates a randomly named test database, rolls back each test and removes that test database when finished. The tests include a second full 20,000-order load. For this Step 2 subset, 14 offline tests run without the flag and the PostgreSQL tests skip. See [Step 3](step-03-bronze.md) for ingestion tests and the [project test guide](../README.md#verify-the-project) for end-to-end coverage. Adapter deprecation warnings from Step 1 may appear.
 
 Stopping the local process preserves the database. Run `start` to resume. If the port is occupied, review the server log and identify the conflicting service before taking any action. Never delete the data directory to resolve a connection error.
