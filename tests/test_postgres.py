@@ -202,3 +202,19 @@ def test_full_reference_totals_and_status_rules(db):
     assert completed["gross_usd"] - completed["discount_usd"] == completed["sales_usd"]
     assert set(summaries) == {"pending", "returned", "cancelled"}
     assert all(row["sales_usd"] == 0 for row in summaries.values())
+
+
+def test_physical_source_drift_and_custom_namespace(db):
+    from databricks_notebooks.config.sources import sources_for
+    from databricks_notebooks.shared.staging import validate_postgres
+
+    db.execute("alter schema retail rename to outlet")
+    tables = sources_for("outlet")
+    validate_postgres(db, tables)
+    db.execute("alter table outlet.stores add column extra text")
+    with pytest.raises(ValueError, match="1 unexpected"):
+        validate_postgres(db, tables)
+    db.execute("alter table outlet.stores drop column extra")
+    db.execute("alter table outlet.products alter column unit_price type numeric(11,2)")
+    with pytest.raises(ValueError, match="1 incompatible"):
+        validate_postgres(db, tables)

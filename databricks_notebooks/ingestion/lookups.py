@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from pyspark.sql import DataFrame
 
 
-def read_lookup(target: Target, spec: Lookup, root: str) -> DataFrame:
+def read_lookup(target: Target, spec: Lookup, root: str) -> tuple[DataFrame, int]:
     from pyspark.sql import functions as F
 
     path = f"{root.rstrip('/')}/{spec.filename}"
@@ -34,10 +34,10 @@ def read_lookup(target: Target, spec: Lookup, root: str) -> DataFrame:
     ).first()
     if stats.rows == 0 or stats.rows != stats.keys or stats.bad:
         raise ValueError(f"Empty, malformed or duplicate reference data in {spec.filename}")
-    return data
+    return data, stats.rows
 
 
-def replace_lookup(target: Target, spec: Lookup, data: DataFrame, run: str) -> int:
+def replace_lookup(target: Target, spec: Lookup, data: DataFrame, run: str, size: int) -> int:
     from pyspark.sql import functions as F
 
     columns = list(spec.columns)
@@ -54,4 +54,4 @@ def replace_lookup(target: Target, spec: Lookup, data: DataFrame, run: str) -> i
         .withColumn("_ingested_at", F.current_timestamp())
     )
     target.write(spec.name, enriched, "overwrite")
-    return target.read(spec.name).count()
+    return size

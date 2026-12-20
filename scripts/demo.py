@@ -28,6 +28,8 @@ def main() -> None:
         ),
         "DBT_PROFILES_DIR": str(ROOT / "dbt_walmart"),
         "PYTHONUTF8": "1",
+        "RETAIL_SOURCE_SCHEMA": "retail",
+        "RETAIL_OVERLAP_MINUTES": "5",
     }
     steps = [
         ("sql_source", "init"),

@@ -34,15 +34,28 @@ def copy_bronze(lake: Path, database: Path) -> dict[str, int]:
         conn.execute("set timezone='UTC'")
         conn.execute("begin transaction")
         conn.execute("create schema if not exists walmart_bronze")
-        log = DeltaTable(str(lake / "_bronze_runs")).to_pyarrow_table(
-            engine="datafusion", columns=["table_name", "mode"]
-        )
-        committed = {r["table_name"] for r in log.to_pylist() if r["mode"] != "backfill"}
+        log = DeltaTable(str(lake / "_bronze_runs")).to_pyarrow_table(engine="datafusion")
+        if "delta_version" not in log.column_names:
+            raise ValueError("Legacy Bronze log. Complete one incremental refresh before loading.")
+        conn.register("run_log", log)
+        conn.execute("create or replace table walmart_bronze._bronze_runs as select * from run_log")
+        rows = conn.execute("""
+            select table_name, max(delta_version)
+            from walmart_bronze._bronze_runs
+            group by table_name
+            having count(*) filter (where mode in ('incremental','snapshot')
+                                     and delta_version is not null) > 0
+        """).fetchall()
+        committed = dict(rows)
         for spec in (*SOURCES, *LOOKUPS):
             name = identifier(spec.name)
             if name not in committed:
                 raise ValueError(f"No successful initial load for {name}")
-            table = DeltaTable(str(lake / name)).to_pyarrow_table(engine="datafusion")
+            snapshot = DeltaTable(str(lake / name))
+            if snapshot.version() != committed[name]:
+                raise ValueError(f"Uncommitted changes in {name}. Retry Bronze before loading.")
+            # DeltaTable is pinned to the inspected version even if another writer advances.
+            table = snapshot.to_pyarrow_table(engine="datafusion")
             conn.register("delta_rows", table)
             conn.execute(
                 f"create or replace table walmart_bronze.{name} as select * from delta_rows"  # noqa: S608

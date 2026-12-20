@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from databricks_notebooks.config.runtime import DEFAULT_BRONZE, overlap, validate_input
-from databricks_notebooks.config.sources import SOURCES, identifier
+from databricks_notebooks.config.sources import SOURCES, identifier, sources_for
 from databricks_notebooks.ingestion.pipeline import ingest
 from databricks_notebooks.shared.target import Target
 from databricks_notebooks.shared.windows import Window, parse_utc
@@ -23,6 +23,8 @@ def run_job(spark, params: dict[str, str]) -> list[dict]:
         raise ValueError("Backfill requires two bounds")
     if set(tables) - {s.name for s in SOURCES}:
         raise ValueError("Unknown table")
+    source_schema = params.get("source_schema", "retail")
+    sources_for(source_schema)
     bounds = Window(parse_utc(start), parse_utc(end), "backfill") if start else None
     return ingest(
         Target(spark, catalog=catalog, schema=schema),
@@ -32,4 +34,5 @@ def run_job(spark, params: dict[str, str]) -> list[dict]:
         backfill=bounds,
         tables=tables,
         overlap_minutes=minutes,
+        source_schema=source_schema,
     )

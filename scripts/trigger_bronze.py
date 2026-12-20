@@ -22,7 +22,7 @@ from databricks_notebooks.config.runtime import (
     validate_lookup,
     workspace,
 )
-from databricks_notebooks.config.sources import identifier
+from databricks_notebooks.config.sources import identifier, sources_for
 from databricks_notebooks.shared.events import event, operation
 from databricks_notebooks.shared.lookups import read_release
 from databricks_notebooks.shared.staging import stage, upload_volume
@@ -58,6 +58,7 @@ def parameters(config: Mapping[str, str]) -> dict[str, str]:
         validate_input(batch, jdbc, lookup)
     return {
         "catalog": catalog,
+        "source_schema": sources_for(config.get("RETAIL_SOURCE_SCHEMA", "retail"))[0].schema,
         "schema": identifier(config.get("RETAIL_BRONZE_SCHEMA", DEFAULT_BRONZE)),
         "batch_path": batch,
         "jdbc_connection": jdbc,
@@ -69,7 +70,9 @@ def parameters(config: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def stage_once(files, url: str, catalog: str, run_key: str, state: Path) -> str:
+def stage_once(
+    files, url: str, catalog: str, run_key: str, state: Path, source_schema: str = "retail"
+) -> str:
     """Keep one completed upload per logical Airflow run, even after a task retry."""
     import psycopg
 
@@ -85,7 +88,9 @@ def stage_once(files, url: str, catalog: str, run_key: str, state: Path) -> str:
     with TemporaryDirectory() as scratch:
         folder = Path(scratch) / f"airflow_{uuid4().hex}"
         with psycopg.connect(url, connect_timeout=15) as conn:
-            stage(conn, folder, read_release(ROOT / "data" / "lookups"))
+            stage(
+                conn, folder, read_release(ROOT / "data" / "lookups"), source_schema=source_schema
+            )
         uploaded = upload_volume(files, folder, volume)
     pending = marker.with_suffix(".tmp")
     pending.write_text(uploaded, encoding="utf-8")
@@ -106,7 +111,12 @@ def trigger(client, config: Mapping[str, str], run_id: str, attempt: int) -> int
     key = digest(f"{config['DATABRICKS_HOST']}|{job_id}|{run_id}")
     if url := config.get("WALMART_STAGE_URL"):
         params["batch_path"] = stage_once(
-            client.files, url, params["catalog"], key, ROOT / ".local" / "uploads"
+            client.files,
+            url,
+            params["catalog"],
+            key,
+            ROOT / ".local" / "uploads",
+            params["source_schema"],
         )
     for number in range(1, attempt + 1):
         handle = client.jobs.run_now(

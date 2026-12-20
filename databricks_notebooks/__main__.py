@@ -37,7 +37,9 @@ def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument("--start", type=parse_utc, help="Inclusive backfill lower bound")
     run.add_argument("--end", type=parse_utc, help="Exclusive backfill upper bound")
     run.add_argument("--table", action="append", choices=[s.name for s in SOURCES])
-    run.add_argument("--overlap-minutes", type=int, default=5)
+    run.add_argument(
+        "--overlap-minutes", type=int, default=os.getenv("RETAIL_OVERLAP_MINUTES", "5")
+    )
     actions.add_parser("verify", help="Reconcile the local Delta tables to PostgreSQL")
     return parser.parse_args(argv)
 
@@ -76,7 +78,13 @@ def execute(args: argparse.Namespace) -> dict | list[dict]:
         )
         name = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ_") + uuid4().hex[:8]
         with connect() as conn:
-            report = stage(conn, batch_dir(name), payload, args.since)
+            report = stage(
+                conn,
+                batch_dir(name),
+                payload,
+                args.since,
+                source_schema=os.getenv("RETAIL_SOURCE_SCHEMA", "retail"),
+            )
         return {"batch": name, **report}
     if args.action == "upload":
         from databricks.sdk import WorkspaceClient
@@ -86,7 +94,7 @@ def execute(args: argparse.Namespace) -> dict | list[dict]:
     if args.action == "verify":
         from databricks_notebooks.verify import reconcile
 
-        return reconcile(LAKE)
+        return reconcile(LAKE, source_schema=os.getenv("RETAIL_SOURCE_SCHEMA", "retail"))
 
     from databricks_notebooks.ingestion.pipeline import ingest
     from databricks_notebooks.ingestion.postgres import local_jdbc_options
@@ -112,6 +120,7 @@ def execute(args: argparse.Namespace) -> dict | list[dict]:
             backfill=bounds,
             tables=tuple(args.table or ()),
             overlap_minutes=args.overlap_minutes,
+            source_schema=os.getenv("RETAIL_SOURCE_SCHEMA", "retail"),
         )
     finally:
         spark.stop()

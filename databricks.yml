@@ -26,6 +26,16 @@ resources:
           default: ${var.catalog}
         - name: schema
           default: walmart_bronze
+        - name: source_schema
+          default: retail
+        - name: overlap_minutes
+          default: "5"
+        - name: backfill_start
+          default: ""
+        - name: backfill_end
+          default: ""
+        - name: backfill_tables
+          default: ""
         - name: batch_path
           default: ""
         - name: jdbc_connection

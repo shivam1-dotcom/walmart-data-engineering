@@ -3,12 +3,12 @@
 from decimal import Decimal
 from pathlib import Path
 
-from databricks_notebooks.config.sources import LOOKUPS, SOURCES
+from databricks_notebooks.config.sources import LOOKUPS, sources_for
 from databricks_notebooks.shared.lookups import validate_csv
 from databricks_notebooks.shared.staging import arrow_schema
 
 
-def reconcile(root: Path) -> dict:
+def reconcile(root: Path, *, source_schema: str = "retail") -> dict:
     import pyarrow as pa
     from deltalake import DeltaTable
     from psycopg import sql
@@ -40,7 +40,7 @@ def reconcile(root: Path) -> dict:
     with connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         conn.execute("SET LOCAL TIME ZONE 'UTC'")
-        for source in SOURCES:
+        for source in sources_for(source_schema):
             schema = arrow_schema(source)
             data = DeltaTable(str(root / source.name)).to_pyarrow_table(
                 engine="datafusion", columns=schema.names
@@ -80,12 +80,12 @@ def reconcile(root: Path) -> dict:
                     Decimal("0.00"),
                 )
         expected_sales = conn.execute(
-            """
+            sql.SQL("""
             SELECT count(DISTINCT order_id),
                    coalesce(sum(quantity * unit_price - discount_amount), 0)
-            FROM retail.orders JOIN retail.order_items USING (order_id)
+            FROM {0}.orders JOIN {0}.order_items USING (order_id)
             WHERE status = 'completed'
-            """
+            """).format(sql.Identifier(source_schema))
         ).fetchone()
         if expected_sales != (len(completed), total):
             raise ValueError("Completed order totals do not reconcile")
