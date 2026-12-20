@@ -85,6 +85,10 @@ models:
         data_tests: [not_null]
       - name: net_sales
         data_tests: [not_null]
+      - name: gross_profit
+        data_tests: [not_null]
+      - name: category_name
+        data_tests: [not_null]
       - name: customer_history_estimated
         description: True when the order predates the earliest observed shopper update.
         data_tests: [not_null]
