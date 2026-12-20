@@ -1,0 +1,44 @@
+# A single serverless notebook job. The CLI syncs the Python package only.
+bundle:
+  name: walmart-retail
+
+sync:
+  paths:
+    - ./databricks_notebooks
+  exclude:
+    - "**/__pycache__/**"
+    - "**/*.pyc"
+
+variables:
+  catalog:
+    description: Existing writable Unity Catalog catalog name
+
+resources:
+  jobs:
+    walmart_bronze:
+      name: walmart-bronze
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+      queue:
+        enabled: true
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: walmart_bronze
+        - name: batch_path
+          default: ""
+        - name: jdbc_connection
+          default: ""
+        - name: lookup_path
+          default: ""
+      tasks:
+        - task_key: ingest_retail
+          notebook_task:
+            notebook_path: ./databricks_notebooks/bronze_job.py
+          max_retries: 0
+
+targets:
+  dev:
+    default: true
+    mode: development

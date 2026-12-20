@@ -1,0 +1,87 @@
+"""Source contracts shared by PostgreSQL, Parquet staging and Spark."""
+
+import re
+from dataclasses import dataclass
+
+
+def identifier(value: str) -> str:
+    if not re.fullmatch("[A-Za-z_][A-Za-z0-9_]*", value):
+        raise ValueError(f"Invalid SQL identifier: {value!r}")
+    return value
+
+
+@dataclass(frozen=True)
+class Source:
+    name: str
+    key: str
+    fields: str
+    schema: str = "retail"
+    watermark: str = "updated_at"
+
+    @property
+    def columns(self) -> dict[str, str]:
+        pairs = [field.split() for field in self.fields.split("|")]
+        return {
+            identifier(self.key): "BIGINT",
+            **{identifier(key): dtype for key, dtype in pairs},
+            "created_at": "TIMESTAMP",
+            identifier(self.watermark): "TIMESTAMP",
+        }
+
+    @property
+    def relation(self) -> str:
+        return f"{identifier(self.schema)}.{identifier(self.name)}"
+
+
+@dataclass(frozen=True)
+class Lookup:
+    name: str
+    key: str
+    attributes: tuple[str, ...]
+
+    @property
+    def columns(self) -> tuple[str, ...]:
+        return (self.key, *self.attributes)
+
+    @property
+    def filename(self) -> str:
+        return f"{identifier(self.name)}.csv"
+
+
+SOURCES = (
+    Source(
+        "stores",
+        "store_id",
+        "store_number STRING|store_type STRING|city STRING|state_code STRING|"
+        "postal_code STRING|time_zone STRING|is_active BOOLEAN",
+    ),
+    Source(
+        "customers",
+        "customer_id",
+        "first_name STRING|last_name STRING|email STRING|city STRING|state_code STRING|"
+        "home_store_id BIGINT|is_member BOOLEAN|is_active BOOLEAN",
+    ),
+    Source(
+        "products",
+        "product_id",
+        "sku STRING|product_name STRING|brand STRING|category_code STRING|"
+        "unit_price DECIMAL(10,2)|unit_cost DECIMAL(10,2)|is_active BOOLEAN",
+    ),
+    Source(
+        "orders",
+        "order_id",
+        "customer_id BIGINT|store_id BIGINT|ordered_at TIMESTAMP|sales_channel STRING|"
+        "payment_method STRING|status STRING",
+    ),
+    Source(
+        "order_items",
+        "order_item_id",
+        "order_id BIGINT|line_number SMALLINT|product_id BIGINT|quantity INT|"
+        "unit_price DECIMAL(10,2)|unit_cost DECIMAL(10,2)|discount_amount DECIMAL(13,2)|"
+        "line_total DECIMAL(13,2)",
+    ),
+)
+LOOKUPS = (
+    Lookup("category_map", "category_code", ("category_name", "department")),
+    Lookup("state_regions", "state_code", ("state_name", "region")),
+)

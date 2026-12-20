@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Continuous local calendar from the first trading day through the last.
+    columns:
+      - name: date_key
+        description: Integer YYYYMMDD in the fulfilling store's time zone.
+        data_tests: [unique, not_null]
+      - name: sale_date
+        data_tests: [unique, not_null]
+  - name: dim_store
+    description: Type 1 store attributes with current reporting geography.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: region
+        data_tests: [not_null]
+  - name: dim_customer
+    description: One version per shopper and effective period. No names or email.
+    data_tests:
+      - valid_history:
+          arguments: {business_key: customer_id}
+    columns:
+      - name: customer_key
+        description: Stable snapshot key, unique per observed version.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: is_member
+        data_tests: [not_null]
+  - name: dim_product
+    description: Type 2 catalog versions enriched by the current category mapping.
+    data_tests:
+      - valid_history:
+          arguments: {business_key: product_id}
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests: [not_null]
+      - name: department
+        data_tests: [not_null]
+      - name: list_price
+        data_tests: [not_null, positive]
+  - name: fct_sales
+    description: One row per order item for all statuses. All money is in USD, excluding tax.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: store_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_store'), field: store_id}
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_key}
+      - name: net_sales
+        description: Completed line revenue after discount, zero for every other status.
+        data_tests: [not_null]
+      - name: gross_profit
+        description: Net sales less recognized cost of goods, before operating expenses.
+        data_tests: [not_null]
+  - name: obt_sales
+    description: Materialized line-level BI table. Count distinct completed order IDs for baskets.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests: [not_null]
+      - name: sale_date
+        data_tests: [not_null]
+      - name: net_sales
+        data_tests: [not_null]
+      - name: customer_history_estimated
+        description: True when the order predates the earliest observed shopper update.
+        data_tests: [not_null]
+      - name: product_history_estimated
+        description: True when catalog attributes are inferred from the first observed version.
+        data_tests: [not_null]

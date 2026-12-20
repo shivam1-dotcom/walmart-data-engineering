@@ -1,0 +1,116 @@
+version: 2
+
+models:
+  - name: stg_stores
+    description: Latest store details. Postal codes remain strings to preserve leading zeros.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: store_number
+        data_tests: [unique, not_null]
+      - name: time_zone
+        data_tests: [not_null]
+      - name: state_code
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_state_regions'), field: state_code}
+      - name: store_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [supercenter, neighborhood_market]}
+  - name: stg_customers
+    description: Restricted current shopper details with canonical email and state codes.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: email
+        data_tests: [unique, not_null]
+      - name: home_store_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_stores'), field: store_id}
+  - name: stg_products
+    description: Current catalog for each SKU, independent of prices already paid.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: sku
+        data_tests: [unique, not_null]
+      - name: list_price
+        data_tests: [not_null, positive]
+      - name: category_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_category_map'), field: category_code}
+  - name: stg_orders
+    description: Current order headers in UTC, including open orders and returns.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_customers'), field: customer_id}
+      - name: store_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_stores'), field: store_id}
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [completed, returned, pending, cancelled]}
+      - name: sales_channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [in_store, pickup, delivery]}
+      - name: payment_method
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [cash, credit_card, debit_card, gift_card, digital_wallet]}
+      - name: ordered_at
+        data_tests: [not_null]
+  - name: stg_order_items
+    description: One checkout line with source totals at fixed decimal precision.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_orders'), field: order_id}
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_products'), field: product_id}
+      - name: quantity
+        data_tests: [not_null, positive]
+      - name: unit_price
+        data_tests: [not_null, positive]
+      - name: line_total
+        data_tests: [not_null]
+  - name: stg_category_map
+    description: Active category-to-department assignment.
+    columns:
+      - name: category_code
+        data_tests: [unique, not_null]
+      - name: department
+        data_tests: [not_null]
+  - name: stg_state_regions
+    description: Active reporting region by two-letter state.
+    columns:
+      - name: state_code
+        data_tests: [unique, not_null]
+      - name: region
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [South, West, Midwest, Northeast]}

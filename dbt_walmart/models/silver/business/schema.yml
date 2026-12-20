@@ -1,0 +1,11 @@
+version: 2
+
+models:
+  - name: int_order_context
+    description: One header with its store-local trading date and completion flag.
+  - name: int_sales_lines
+    description: One item line with original checkout amounts and recognized measures.
+  - name: int_customer_versions
+    description: Closed snapshot versions and the matched Silver shopper version.
+  - name: int_product_versions
+    description: Closed catalog versions and the matched Silver product version.

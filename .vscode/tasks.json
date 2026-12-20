@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Retail: Preview sample",
+      "type": "process",
+      "command": "py",
+      "args": ["-3.13", "-m", "scripts.report", "--sample"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Retail: Run local pipeline",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File", ".\\scripts\\run-local.ps1"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Retail: Test Python, PostgreSQL, Spark and dbt",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "pytest", "-q"],
+      "options": {
+        "env": {
+          "WALMART_TEST_LOCAL": "1",
+          "WALMART_TEST_SPARK": "1",
+          "WALMART_TEST_WAREHOUSE": "1"
+        }
+      },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

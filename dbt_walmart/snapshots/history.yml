@@ -1,0 +1,26 @@
+version: 2
+
+# Snapshot the unique Bronze keys first. There is no dependency on yesterday's Silver.
+snapshots:
+  - name: snap_customers
+    description: Observed shopper versions. Raw fields include synthetic contact details.
+    relation: source('bronze', 'customers')
+    config:
+      strategy: timestamp
+      updated_at: updated_at
+      unique_key: customer_id
+      hard_deletes: ignore
+    columns:
+      - name: dbt_scd_id
+        data_tests: [unique, not_null]
+  - name: snap_products
+    description: Observed SKU versions, including changes to catalog price and cost.
+    relation: source('bronze', 'products')
+    config:
+      strategy: timestamp
+      updated_at: updated_at
+      unique_key: product_id
+      hard_deletes: ignore
+    columns:
+      - name: dbt_scd_id
+        data_tests: [unique, not_null]

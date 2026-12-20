@@ -1,0 +1,35 @@
+name: walmart
+version: '1.0.0'
+config-version: 2
+profile: walmart
+require-dbt-version: [">=1.11.0", "<2.0.0"]
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  walmart:
+    silver:
+      +schema: silver
+      +tags: ["silver"]
+      technical:
+        +materialized: incremental
+        +incremental_strategy: merge
+        +on_schema_change: fail
+      business:
+        +materialized: ephemeral
+    gold:
+      +schema: gold
+      +tags: ["gold"]
+      +materialized: table
+
+snapshots:
+  walmart:
+    +schema: history
+
+flags:
+  send_anonymous_usage_stats: false
+  require_generic_test_arguments_property: true

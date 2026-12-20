@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+  <title>Walmart retail · Sales performance</title>
+  <style>/* STYLES */</style>
+</head>
+<body>
+  <header>
+    <div class="shell bar">
+      <div class="identity">
+        <svg class="mark" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+          <path d="M1 23h7v6H1zM11 13h7v16h-7zM21 2h7v27h-7z" fill="currentColor"/>
+          <path d="M1 13h7v7H1z" fill="#ffc455"/>
+        </svg>
+        <strong>Walmart retail</strong><span class="tag">Portfolio</span>
+      </div>
+      <nav aria-label="Report view">
+        <button id="sales-nav" aria-pressed="true" aria-controls="sales">Sales</button>
+        <button id="pipeline-nav" aria-pressed="false" aria-controls="pipeline">Pipeline</button>
+      </nav>
+      <span class="source-note">Synthetic data · USD</span>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="sales" aria-labelledby="sales-title">
+      <div class="mast">
+        <div><h1 id="sales-title">Sales performance</h1><p id="scope" aria-live="polite"></p></div>
+        <div class="filters">
+          <label>Year<select id="year"></select></label>
+          <label>Region<select id="region"><option value="">All regions</option></select></label>
+          <label>Channel<select id="channel"><option value="">All channels</option></select></label>
+        </div>
+      </div>
+      <div id="metrics" class="metrics panel" aria-live="polite"></div>
+      <div class="primary">
+        <section class="panel trend">
+          <div class="head"><h2>Monthly net sales</h2><button class="reset" id="reset-month" disabled>Full year</button></div>
+          <div class="chart" id="chart" aria-label="Choose a trading month"></div>
+          <p class="hint" id="trend-hint"></p>
+        </section>
+        <section class="panel mix">
+          <div class="head"><h2>Sales by channel</h2><span class="fine" id="mix-period"></span></div>
+          <div id="mix-chart"></div>
+          <p id="mix-note" class="hint"></p>
+        </section>
+      </div>
+      <div class="bottom">
+        <section class="panel rank">
+          <div class="head"><h2>Category performance</h2>
+            <div class="toggle" role="group" aria-label="Rank categories by">
+              <button id="by-sales" aria-pressed="true">Sales</button><button id="by-units" aria-pressed="false">Units</button>
+            </div>
+          </div>
+          <div id="categories"></div>
+        </section>
+        <section class="panel leaders">
+          <div class="head"><h2>Leading stores</h2><span class="fine">By net sales</span></div>
+          <table>
+            <thead><tr><th>Store</th><th>Orders</th><th>Sales</th><th>Margin</th></tr></thead>
+            <tbody id="stores"></tbody>
+          </table>
+        </section>
+      </div>
+      <p class="foot">Each completed basket counts once. Sales exclude tax and reflect checkout discounts. Margin uses the cost recorded at checkout.</p>
+    </section>
+    <section id="pipeline" aria-labelledby="pipeline-title" hidden>
+      <div class="mast">
+        <div><h1 id="pipeline-title">From checkout to reporting</h1><p>Full local dataset · All dates and order statuses</p></div>
+      </div>
+      <div id="stages"></div>
+      <div class="bottom">
+        <section class="panel"><div class="head"><h2>Bronze tables</h2><span class="fine">Delta Lake</span></div>
+          <table><thead><tr><th>Table</th><th>Rows</th></tr></thead><tbody id="source-tables"></tbody></table>
+        </section>
+        <section class="panel"><div class="head"><h2>Order reconciliation</h2></div>
+          <table><thead><tr><th>Status</th><th>Orders</th><th>Recognized</th></tr></thead><tbody id="statuses"></tbody></table>
+          <p class="explain">The fact table keeps every line. Only completed orders contribute to net sales. The BI table joins each line to its store, local date, and the customer and product versions effective at checkout.</p>
+        </section>
+      </div>
+      <p class="foot">Local execution used PostgreSQL, CSV lookups, Spark, Delta and dbt with DuckDB. The Databricks and Airflow configurations are included separately.</p>
+    </section>
+  </main>
+  <footer class="shell">Independent learning project · All transactions and stores are fictional.</footer>
+  <script type="application/json" id="report-data">/* AGGREGATES */</script>
+  <script>/* APPLICATION */</script>
+</body>
+</html>

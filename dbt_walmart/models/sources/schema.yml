@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: walmart_bronze
+    description: Latest versions from retail PostgreSQL and the active lookup release.
+    tables:
+      - name: stores
+        description: One row per physical store, including its IANA time zone.
+        columns:
+          - name: store_id
+            data_tests: [unique, not_null]
+      - name: customers
+        description: One row per shopper. Restrict access to this source and its raw history.
+        columns:
+          - name: customer_id
+            data_tests: [unique, not_null]
+          - name: updated_at
+            data_tests: [not_null]
+      - name: products
+        description: Current price and cost by product. Transaction prices live on the line.
+        columns:
+          - name: product_id
+            data_tests: [unique, not_null]
+          - name: updated_at
+            data_tests: [not_null]
+      - name: orders
+        description: Latest checkout status and fulfillment channel.
+        columns:
+          - name: order_id
+            data_tests: [unique, not_null]
+      - name: order_items
+        description: Immutable identity of each line with checkout price, cost and discounts.
+        columns:
+          - name: order_item_id
+            data_tests: [unique, not_null]
+      - name: category_map
+        description: Category names and reporting departments from the active CSV.
+        columns:
+          - name: category_code
+            data_tests: [unique, not_null]
+      - name: state_regions
+        description: Store state codes mapped to US reporting regions.
+        columns:
+          - name: state_code
+            data_tests: [unique, not_null]
