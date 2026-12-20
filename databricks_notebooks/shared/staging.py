@@ -3,7 +3,9 @@
 import hashlib
 import json
 import re
+from contextlib import closing
 from pathlib import Path
+from typing import BinaryIO
 
 from databricks_notebooks.config.sources import (
     LOOKUPS,
@@ -101,12 +103,16 @@ def filenames() -> list[str]:
     return [s.name + ".parquet" for s in SOURCES] + [s.filename for s in LOOKUPS]
 
 
-def checksum(path: Path) -> str:
+def stream_checksum(content: BinaryIO) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as content:
-        for chunk in iter(lambda: content.read(1024 * 1024), b""):
-            digest.update(chunk)
+    while chunk := content.read(1024 * 1024):
+        digest.update(chunk)
     return digest.hexdigest()
+
+
+def checksum(path: Path) -> str:
+    with path.open("rb") as content:
+        return stream_checksum(content)
 
 
 def stage(
@@ -144,7 +150,7 @@ def check_batch(directory: Path) -> dict:
         raise ValueError("Incomplete batch manifest")
     if not all(isinstance(manifest[key], str) for key in ("start", "end", "release")):
         raise ValueError("Unexpected manifest field types")
-    Window(parse_utc(manifest["start"]), parse_utc(manifest["end"]))
+    bounds = Window(parse_utc(manifest["start"]), parse_utc(manifest["end"]))
     expected = {name: checksum(directory / name) for name in filenames()}
     if manifest["files"] != expected:
         raise ValueError("Incomplete or corrupted batch")
@@ -163,17 +169,29 @@ def check_batch(directory: Path) -> dict:
                 for j in range(group.num_columns):
                     column = group.column(j)
                     stats = column.statistics
-                    if stats and stats.null_count:
-                        raise ValueError(f"Null values in {source.name}")
+                    watermark = column.path_in_schema == source.watermark
+                    # A missing footer statistic must not let an out-of-window or null
+                    # row vanish in the later Spark filter. Inspect only uncertain columns.
                     if (
-                        column.path_in_schema == source.watermark
-                        and stats
-                        and stats.has_min_max
-                        and (
-                            stats.min < parse_utc(manifest["start"])
-                            or stats.max >= parse_utc(manifest["end"])
-                        )
+                        not stats
+                        or not stats.has_null_count
+                        or (watermark and not stats.has_min_max)
                     ):
+                        import pyarrow.compute as pc
+
+                        sample = file.read_row_group(i, columns=[column.path_in_schema]).column(0)
+                        if sample.null_count:
+                            raise ValueError(f"Null values in {source.name}")
+                        if not watermark or not len(sample):
+                            continue
+                        minimum, maximum = pc.min_max(sample).as_py().values()
+                    else:
+                        if stats.null_count:
+                            raise ValueError(f"Null values in {source.name}")
+                        if not watermark or not group.num_rows:
+                            continue
+                        minimum, maximum = stats.min, stats.max
+                    if minimum < bounds.start or maximum >= bounds.end:
                         raise ValueError(f"Rows outside manifest bounds in {source.name}")
     lookups = {s.filename: (directory / s.filename).read_bytes() for s in LOOKUPS}
     if manifest["release"] != release_id(lookups):
@@ -184,6 +202,9 @@ def check_batch(directory: Path) -> dict:
 
 
 def upload_volume(files, directory: Path, volume: str) -> str:
+    """Resume a partial upload only when the remote bytes match. Publish the manifest last."""
+    from databricks.sdk.errors import AlreadyExists, ResourceAlreadyExists
+
     if not re.fullmatch(r"/Volumes/(?:[A-Za-z_][A-Za-z_0-9]*/){2}[A-Za-z_][A-Za-z_0-9]*", volume):
         raise ValueError("Use /Volumes/catalog/schema/volume")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", directory.name):
@@ -192,6 +213,17 @@ def upload_volume(files, directory: Path, volume: str) -> str:
     target = f"{volume}/{directory.name}"
     files.create_directory(target)
     for name in [*filenames(), "manifest.json"]:
-        with (directory / name).open("rb") as content:
-            files.upload(f"{target}/{name}", content, overwrite=False)
+        remote = f"{target}/{name}"
+        path = directory / name
+        try:
+            with path.open("rb") as content:
+                files.upload(remote, content, overwrite=False)
+        except (AlreadyExists, ResourceAlreadyExists):
+            stream = files.download(remote).contents
+            if stream is None:
+                raise ValueError(f"Unable to verify existing {name}") from None
+            with closing(stream):
+                remote_digest = stream_checksum(stream)
+            if remote_digest != checksum(path):
+                raise ValueError(f"Conflicting upload for {name}. Use a new batch ID.") from None
     return target

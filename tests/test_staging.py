@@ -32,6 +32,9 @@ def test_registry_types_and_names():
         ("missing", "Incomplete"),
         ("schema", "Schema drift"),
         ("time", "bounds"),
+        ("time_no_stats", "bounds"),
+        ("null_no_stats", "Null"),
+        ("valid_no_stats", None),
         ("null", "Null"),
         ("release", "release"),
         ("bool", "count"),
@@ -55,7 +58,7 @@ def test_untrusted_manifest(scratch, monkeypatch, change, reason):
     root = scratch / "stage"
     info = staging.stage(None, root, read_release(LOOKUP_ROOT))
     assert staging.check_batch(root) == info
-    if change in {"null", "schema", "time"}:
+    if change in {"null", "schema", "time"} or change.endswith("_no_stats"):
         spec = SOURCES[0]
         schema = staging.arrow_schema(spec)
         now = datetime(2026, 1, 1, tzinfo=UTC)
@@ -66,12 +69,16 @@ def test_untrusted_manifest(scratch, monkeypatch, change, reason):
                 strict=True,
             )
         )
-        if change == "null":
+        if change == "valid_no_stats":
+            row.update(updated_at=FLOOR)
+        if change.startswith("null"):
             row.update(updated_at=FLOOR, city=None)
         df = pa.Table.from_pylist([row], schema)
         if change == "schema":
             df = df.drop_columns(["city"])
-        pq.write_table(df, root / "stores.parquet")
+        pq.write_table(
+            df, root / "stores.parquet", write_statistics=not change.endswith("_no_stats")
+        )
         info["counts"]["stores"] = 1
         info["files"]["stores.parquet"] = staging.checksum(root / "stores.parquet")
     elif change == "counts":
@@ -87,5 +94,8 @@ def test_untrusted_manifest(scratch, monkeypatch, change, reason):
     else:
         info["release"] = "invalid"
     (root / "manifest.json").write_text(json.dumps(info), "utf8")
+    if reason is None:
+        assert staging.check_batch(root) == info
+        return
     with pytest.raises(ValueError, match=reason):
         staging.check_batch(root)

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -65,9 +66,13 @@ def pg(program: str, *args: str, check: bool = True) -> int:
 def credential(name: str) -> str:
     path = RUNTIME / name
     if not path.exists():
-        with path.open("x", encoding="ascii") as handle:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as handle:
             handle.write(secrets.token_urlsafe(32) + "\n")
-    return path.read_text(encoding="ascii").strip()
+    value = path.read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{32,}", value):
+        raise SystemExit("Invalid local credential file. Restore the original cluster credentials.")
+    return value
 
 
 def provision() -> None:

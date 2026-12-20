@@ -12,9 +12,9 @@ from databricks_notebooks.shared.target import Target
 from scripts.warehouse import DATABASE, LOCAL, PROJECT, run_dbt
 
 
-def verify(spark, conn, workspace: Path, manifest: dict) -> dict:
+def verify(spark, conn, workspace: Path, manifest: dict, *, bronze: Path | None = None) -> dict:
     """Replace UC relation names only. Retain the adapter's compiled SQL expressions."""
-    lake = Target(spark, root=LOCAL / "bronze")
+    lake = Target(spark, root=bronze or LOCAL / "bronze")
     nodes = manifest["nodes"]
     names = {}
 
