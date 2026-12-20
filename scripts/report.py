@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,16 +13,20 @@ SAMPLE = ASSETS / "sample.json"
 
 def dbt_counts(artifacts: Path) -> dict:
     counts = {}
-    previous = ""
+    previous = None
     for step in ("snapshot", "run", "test"):
         path = artifacts / f"results-{step}.json"
         result = json.loads(path.read_text("utf-8"))
         timestamp = result["metadata"]["generated_at"]
         if not timestamp:
             raise ValueError(f"Pending or failed dbt {step}. Run the full pipeline first.")
-        if timestamp < previous:
+        # Compare instants, including offsets and optional fractional seconds.
+        instant = datetime.fromisoformat(timestamp)
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=UTC)
+        if previous is not None and instant < previous:
             raise ValueError("Run snapshot, run and test in that order before reporting")
-        previous = timestamp
+        previous = instant
         rows = result["results"]
         if not rows or any(row["status"] not in {"success", "pass"} for row in rows):
             raise ValueError(f"Missing or failed dbt {step} results")

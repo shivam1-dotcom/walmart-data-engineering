@@ -46,3 +46,23 @@ def test_interrupted_run_cannot_reuse_a_passing_report(scratch, monkeypatch):
         warehouse.run_dbt("local", "run", artifacts=scratch)
     with pytest.raises(ValueError, match="Pending or failed"):
         report.dbt_counts(scratch)
+
+
+@pytest.mark.parametrize(
+    ("run_at", "valid"),
+    [
+        ("2025-01-01T00:00:00.100Z", True),
+        ("2025-01-01T01:00:00+01:00", True),
+        ("2025-01-01T01:00:00+02:00", False),
+    ],
+)
+def test_artifact_order_uses_actual_time(tmp_path, run_at, valid):
+    times = ["2025-01-01T00:00:00Z", run_at, "2025-01-02T00:00:00Z"]
+    for step, instant in zip(warehouse.STEPS, times, strict=True):
+        result = {"metadata": {"generated_at": instant}, "results": [{"status": "pass"}]}
+        (tmp_path / f"results-{step}.json").write_text(json.dumps(result), encoding="utf-8")
+    if valid:
+        assert report.dbt_counts(tmp_path)["test"] == 1
+    else:
+        with pytest.raises(ValueError, match="in that order"):
+            report.dbt_counts(tmp_path)

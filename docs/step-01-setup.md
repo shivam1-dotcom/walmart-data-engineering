@@ -33,16 +33,15 @@ code .
 
 If you downloaded the source ZIP, extract it first. Open the folder that contains `pyproject.toml`, then run `git init -b main` in that folder if it has no `.git` directory. Before publishing a ZIP-based checkout, configure your own Git author, run `git add .`, review `git diff --cached --stat`, and run `git commit -m "Set up the retail data engineering workspace"`. A normal clone already has this history.
 
-On another machine, after publication, sign in to GitHub CLI and clone your private repository. Cloning restores the complete folder structure and Git history.
+To clone the upstream repository, run the following instead of creating an empty project. For a fork, replace `shivam1-dotcom` with your GitHub username.
 
 ```powershell
 winget install --id GitHub.cli --exact
 # Reopen PowerShell after installing the CLI.
 gh auth login --hostname github.com --git-protocol https --web
-$owner = gh api user --jq .login
 New-Item -ItemType Directory -Path "$HOME\source\repos" -Force | Out-Null
 Set-Location "$HOME\source\repos"
-gh repo clone "$owner/walmart-data-engineering"
+gh repo clone "shivam1-dotcom/walmart-data-engineering"
 Set-Location .\walmart-data-engineering
 code .
 ```

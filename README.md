@@ -2,7 +2,7 @@
 
 **PostgreSQL → PySpark and Delta Lake → dbt → retail analytics**
 
-This independent portfolio follows 20,000 synthetic checkouts from an operational database to a star schema and an interactive BI report. It demonstrates incremental loading, retry-safe backfills, historical pricing and customer attributes, order-level reconciliation and orchestration. All transactions, stores, products and customers are fictional.
+This independent learning project has no affiliation with Walmart. It follows 20,000 synthetic checkouts from an operational database to a star schema and an interactive BI report. It demonstrates incremental loading, retry-safe backfills, historical pricing and customer attributes, order-level reconciliation and orchestration. All transactions, stores, products and customers are fictional.
 
 [Quick preview](#preview-without-a-database) · [Local pipeline](#run-the-full-local-pipeline) · [Databricks](docs/step-03-bronze.md#run-on-databricks) · [dbt](docs/step-04-dbt.md) · [Airflow](docs/step-05-airflow.md) · [Interview guide](#interview-talking-points)
 
@@ -20,7 +20,17 @@ All 80,951 lines remain available for status analysis. Only the 76,089 lines on 
 
 ## Preview without a database
 
-Clone the private repository with an authorized GitHub account, or extract the source ZIP. Open the folder containing `pyproject.toml` in VS Code. These commands use Windows PowerShell from the project root.
+Use Python 3.13. Clone the repository or extract the source ZIP and open a terminal in the folder containing `pyproject.toml`. The preview uses a saved aggregate snapshot and does not run the pipeline.
+
+**Linux or macOS**
+
+```sh
+python3.13 -m scripts.report --sample
+```
+
+Open `data/generated/retail-sales.html` in a browser. With all filters cleared for 2025, check for 18,806 completed orders and $829,283.04 in net sales.
+
+**Windows PowerShell**
 
 ```powershell
 py -3.13 -m scripts.report --sample
@@ -190,3 +200,10 @@ walmart-data-engineering/
 ## Keep secrets local
 
 Only blank credential templates belong in Git. The project ignores local databases, cloud configuration, staged extracts, dbt artifacts and runtime secrets. The Docker build uses an allowlist. Use synthetic inputs for the included demo and review any replacement data before sharing an exported report.
+
+
+## Contribute
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and the review checklist. Read the [security policy](SECURITY.md) before sharing logs or reporting a vulnerability.
+
+Original project code and documentation are available under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.
