@@ -1,0 +1,24 @@
+# Changelog
+
+## Unreleased
+
+Changes under review relative to [the existing improvement branch](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/bf090d7b9a22d6c6a038c2a927ec52546a9c5176). The original MIT license, chronological dbt result checks, contributor guidance and CI foundation are retained. No release is implied.
+
+### Added
+
+- A retailer profile and CLI with validation, local publishing, staged Parquet and a second synthetic Corner Market example.
+- Source and batch schema checks, duplicate detection, equal-time conflict handling, per-table execution metrics and Delta commit-version tracking.
+- As-of key tests, stronger per-line reconciliation, adapter parity checks, recoverable volume upload tests and reproducible query benchmarks.
+- Offline profitability, pipeline diagnostics, store and month filters, keyboard navigation, responsive layouts and filtered CSV export.
+- Cross-platform demo checks, Linux PostgreSQL and Spark integration, statement coverage, a containerized local Airflow replay, lock advisory checks and full-history secret scanning.
+- Setup, configuration, provenance, recovery, roadmap, community and reporting guides with automated documentation checks.
+
+### Changed
+
+- Silver filters unchanged keys before ranking candidates. Per-key comparison still admits older records that are missing locally.
+- dbt refuses stale result artifacts and the report reconciles gross profit, units, orders and cents. The CSV route switches its current revision only after successful checks.
+- Container images, actions and test assets use pinned versions or digests. The Windows bootstrap includes the local warehouse group. Existing Windows, PostgreSQL, Spark and Databricks entry points remain available.
+
+### Upgrade notes
+
+Restore the locked environment with the intended group. Compare existing ignored profiles with the tracked examples before using custom schemas. Run a complete fresh incremental interval to populate versioned records in an older Bronze run log. Keep existing history and reconcile before serving results. See [the recovery guide](docs/troubleshooting.md).
