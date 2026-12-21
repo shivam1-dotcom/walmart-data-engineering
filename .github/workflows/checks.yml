@@ -75,6 +75,9 @@ jobs:
 
   dashboard:
     name: Offline dashboard and retailer demo
+    outputs:
+      artifact: ${{ steps.preview.outputs.artifact-id }}
+      digest: ${{ steps.preview.outputs.artifact-digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -107,6 +110,18 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/modules" CHROME_PATH
           CHROME_PATH=$(command -v google-chrome)
           node tests/dashboard.cjs ".local/retail/corner-market/$release/retail-sales.html"
+      - name: Collect the tested synthetic dashboard
+        run: |
+          mkdir "$RUNNER_TEMP/retail-preview"
+          cp LICENSE data/generated/retail-sales.html "$RUNNER_TEMP/retail-preview/"
+      - name: Archive the standalone report
+        id: preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retail-dashboard
+          path: ${{ runner.temp }}/retail-preview/
+          if-no-files-found: error
+          retention-days: 7
 
   portable:
     name: Portable demo on ${{ matrix.os }}
@@ -229,3 +244,57 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --log-opts=--all --redact=100 --no-banner .
       - name: Check the complete Python lock against OSV
         run: uv audit --locked
+
+  publish:
+    name: Publish the approved v0.1.0 dashboard and source release
+    needs: [quality, dashboard, portable, compose, security]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'shivam1-dotcom/walmart-data-engineering' &&
+      startsWith(github.event.head_commit.message, 'Publish retail release v0.1.0')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # This runner only reads data. Never check out or execute project code with write access.
+      - name: Verify the tested artifact and publish the exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          ARTIFACT: ${{ needs.dashboard.outputs.artifact }}
+          DIGEST: ${{ needs.dashboard.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.1.0
+          test "${MESSAGE%%$'\n'*}" = "Publish retail release $tag"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq 'length')" = 0
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "${DIGEST#sha256:}" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > retail-dashboard.zip
+          printf '%s  retail-dashboard.zip\n' "${DIGEST#sha256:}" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          test "$(unzip -Z1 retail-dashboard.zip | sort)" = $'LICENSE\nretail-sales.html'
+          gh api "repos/$GH_REPO/contents/pyproject.toml?ref=$GITHUB_SHA" --jq .content | base64 -d > metadata.toml
+          test "v$(python3 -I -c 'import tomllib; print(tomllib.load(open("metadata.toml","rb"))["project"]["version"])')" = "$tag"
+          url="https://github.com/$GH_REPO"
+          cat > notes.md <<EOF
+          **First public release of the retail data engineering framework.**
+
+          Download **retail-dashboard.zip**, extract it and open **retail-sales.html** in a browser. Select November to see how one month changes sales, profit and completed orders. No account, database or web server is required. SHA256SUMS covers the dashboard archive.
+
+          - Explore 20,000 synthetic orders with filters, a profit view, pipeline diagnostics and CSV export.
+          - Build the smaller Corner Market example from seven CSVs with DuckDB and dbt. Replay it to verify zero duplicate writes.
+          - Run PostgreSQL, Spark, Delta Lake and Airflow locally to practice incremental ingestion, historical dimensions and recovery.
+
+          [Quick start]($url/blob/$tag/docs/quickstart.md) · [Changes and upgrade notes]($url/blob/$tag/CHANGELOG.md) · [Verification run]($url/actions/runs/$GITHUB_RUN_ID)
+
+          The dashboard shows a saved run. Live S3 and Databricks deployments were outside release validation. This independent MIT-licensed project uses synthetic data and has no affiliation with Walmart.
+          EOF
+          gh release create "$tag" --repo "$GH_REPO" --target "$GITHUB_SHA" \
+            --title "Retail data engineering framework $tag" --notes-file notes.md \
+            retail-dashboard.zip SHA256SUMS

@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## [0.1.0](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0) · 2026-12-21
 
-Changes under review relative to [the existing improvement branch](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/bf090d7b9a22d6c6a038c2a927ec52546a9c5176). The original MIT license, chronological dbt result checks, contributor guidance and CI foundation are retained. No release is implied.
+First source release. This version builds on [the original review](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/bf090d7b9a22d6c6a038c2a927ec52546a9c5176). The original MIT license, chronological dbt result checks, contributor guidance and CI foundation are retained.
 
 ### Added
 
+- An offline dashboard ZIP with its MIT license and SHA-256 checksum, built from the browser-tested sample.
 - A retailer profile and CLI with validation, local publishing, staged Parquet and a second synthetic Corner Market example.
 - Source and batch schema checks, duplicate detection, equal-time conflict handling, per-table execution metrics and Delta commit-version tracking.
 - As-of key tests, stronger per-line reconciliation, adapter parity checks, recoverable volume upload tests and reproducible query benchmarks.

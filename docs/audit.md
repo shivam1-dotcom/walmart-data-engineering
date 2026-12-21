@@ -57,7 +57,7 @@ A [repeat CI run](https://github.com/shivam1-dotcom/walmart-data-engineering/act
 
 The reference checkout contains 164 paths. All 123 original paths remain, with 62 modifications and 41 additions. Local and GitHub file IDs matched. The source ZIP matched the same tree, allowing for the four PowerShell files with Windows line endings. A clean checkout from a verified Git bundle generated a byte-identical offline dashboard. The 12 setup and documentation checks passed on that checkout.
 
-Use the [branch checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml?query=branch%3Afeature%2Fretail-framework) for the latest revision. Python coverage includes unexecuted DAG statements. SQL, browser, container and SDK checks are separate evidence.
+Use the [main checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml?query=branch%3Amain) for the latest revision. Python coverage includes unexecuted DAG statements. SQL, browser, container and SDK checks are separate evidence.
 
 ## Failure drills and limits
 
@@ -73,4 +73,4 @@ Use the [branch checks](https://github.com/shivam1-dotcom/walmart-data-engineeri
 
 The branch is suitable for **maintainer review as an open-source reference implementation**. It is also a reproducible portfolio demonstration. A deployment serving real customers would need an approved cloud validation, controlled publication of shared Gold tables, retention and privacy controls, a recovery exercise and access review.
 
-Before a first release, confirm a private disclosure channel, review the license inventory and CI results, update branch-specific links to the approved distribution branch, and invite independent reproduction. Merge and release remain explicit maintainer decisions. See the [roadmap](roadmap.md) and [change record](../CHANGELOG.md).
+For the first release, the maintainer approved merging the framework and publishing the tested synthetic dashboard. Confirm a private disclosure channel and invite independent reproduction. Cloud validation still requires an existing deployment. See the [roadmap](roadmap.md) and [change record](../CHANGELOG.md).

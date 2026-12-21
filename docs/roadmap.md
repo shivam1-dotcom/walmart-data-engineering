@@ -2,11 +2,11 @@
 
 Priorities are provisional and have no assigned release dates.
 
-## 1. Prepare a reviewed release
+## 1. Reproduce the first release independently
 
 - Review the feature diff, MIT license, dependency notices and synthetic data provenance. Verify private vulnerability reporting is available or publish a working private contact method.
-- Have a new contributor follow the quick start in a clean checkout and record any friction. Confirm the default-branch documentation, badges and clone instructions before tagging a release.
-- Require the passing checks in the repository's review process. Publish a versioned changelog and upgrade notes only after an approved merge. Test the documented legacy Bronze log transition on a retained copy.
+- Have a new contributor follow the quick start in a clean checkout and record any friction. Verify the archive checksum and compare the packaged report with one generated from the tag.
+- Require the passing checks in the repository's review process. Review release notes and upgrade steps for subsequent versions. Test the documented legacy Bronze log transition on a retained copy.
 
 **Exit condition** — a maintainer can reproduce the report and recovery drill from the exact reviewed revision, including an unchanged replay.
 

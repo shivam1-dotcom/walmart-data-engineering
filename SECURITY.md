@@ -21,7 +21,7 @@ Include the affected component and commit, expected impact, a minimal synthetic 
 - Use role-based, least-privilege access. Prefer a read-only extract identity, private buckets, scoped Unity Catalog grants and verified TLS. Avoid secrets in shell arguments, notebook widgets and checked-in dbt profiles.
 - Treat Bronze, Silver, raw snapshots, DuckDB files and archived releases as sensitive. The OBT includes customer IDs. HTML embeds the **complete** aggregate dataset. A filter does not redact the underlying file. Small groups can still reveal information. Review every shared CSV.
 - Use trusted configuration, input directories and notebook sources. Batch hashes detect corruption but provide no signer identity. Isolate writers, protect the manifest from tampering and reconcile the source after recovery.
-- Review dependency and browser-test updates, pinned actions and build inputs. [CI](.github/workflows/checks.yml) uses read-only repository permissions, Gitleaks on available history and a Python lock advisory scan. Neither scan guarantees the absence of leaks or vulnerable components. See [scope](docs/dependencies.md).
+- Review dependency and browser-test updates, pinned actions and build inputs. [CI](.github/workflows/checks.yml) runs checks with read-only permissions, Gitleaks on available history and a Python lock advisory scan. Only the separate v0.1.0 publisher has repository write access. It requires a specifically titled push to the original repository's main branch, all six successful checks, the matching project version, an unused tag and the verified archive digest. It never checks out or executes project code. Neither scan guarantees the absence of leaks or vulnerable components. See [scope](docs/dependencies.md).
 
 ## Maintainer triage
 

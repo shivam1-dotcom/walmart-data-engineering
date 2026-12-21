@@ -3,13 +3,17 @@
 Choose the depth you want. No cloud account is required. Start in the repository root. The first dependency installation needs an internet connection.
 
 ```sh
-git clone --branch feature/retail-framework https://github.com/shivam1-dotcom/walmart-data-engineering.git
+git clone https://github.com/shivam1-dotcom/walmart-data-engineering.git
 cd walmart-data-engineering
 ```
 
-These instructions target the feature branch while the changes are under review. For an existing checkout, switch to that branch with a clean working tree. See the [environment guide](step-01-setup.md) for VS Code and Python setup.
+The default branch is `main`. To reproduce the first release from a clean checkout, run `git switch --detach v0.1.0`. See the [environment guide](step-01-setup.md) for VS Code and Python setup.
 
 ## 1. View a finished report
+
+For the prebuilt version, get `retail-dashboard.zip` from the [v0.1.0 release](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0). Optionally compare its SHA-256 with `SHA256SUMS` using `Get-FileHash retail-dashboard.zip` in PowerShell, `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Extract the ZIP and open `retail-sales.html`.
+
+To build it yourself, run the following command in the source checkout.
 
 Use Python 3.13. On Windows, `py -3.13` can replace `python` in the first command.
 

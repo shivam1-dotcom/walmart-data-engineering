@@ -25,13 +25,13 @@ Install Git and CPython 3.13, including `venv`, from your preferred package mana
 ## Open the repository
 
 ```sh
-git clone --branch feature/retail-framework https://github.com/shivam1-dotcom/walmart-data-engineering.git
+git clone https://github.com/shivam1-dotcom/walmart-data-engineering.git
 cd walmart-data-engineering
 git status --short --branch
 code .
 ```
 
-The example targets the implementation branch. For a contribution, start your own branch from the revision under review. The initial private-mirror helper `scripts/publish.ps1` is unnecessary for an existing repository.
+The clone starts on `main`. For a contribution, create a new branch with `git switch -c fix/your-change`. The initial private-mirror helper `scripts/publish.ps1` is unnecessary for an existing repository.
 
 ## Restore a locked environment
 

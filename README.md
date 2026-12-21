@@ -1,6 +1,6 @@
 # Retail data engineering framework
 
-[![Retail pipeline checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml/badge.svg?branch=feature%2Fretail-framework)](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml?query=branch%3Afeature%2Fretail-framework)
+[![Retail pipeline checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml?query=branch%3Amain)
 [![Python 3.13](https://img.shields.io/badge/Python-3.13-306998)](pyproject.toml)
 [![License MIT](https://img.shields.io/badge/license-MIT-267354)](LICENSE)
 [![Demo data synthetic](https://img.shields.io/badge/demo%20data-synthetic-455574)](docs/dependencies.md#data-provenance)
@@ -15,10 +15,14 @@ Turn retail transactions into a tested sales warehouse and a self-contained dash
 
 ## Preview without a database
 
+[Download the v0.1.0 offline dashboard](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.1.0/retail-dashboard.zip), extract the ZIP and open `retail-sales.html`. This standalone report contains synthetic aggregates. [Release notes and checksum](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0) are available with the source.
+
+### Generate the same preview from source
+
 Use Python 3.13. The preview needs only the standard library. On Windows, `py -3.13` can replace `python`.
 
 ```sh
-git clone --branch feature/retail-framework https://github.com/shivam1-dotcom/walmart-data-engineering.git
+git clone https://github.com/shivam1-dotcom/walmart-data-engineering.git
 cd walmart-data-engineering
 python -m retail sample
 ```
