@@ -1,0 +1,66 @@
+{
+  "dataset": "Synthetic v0.1.0 scenario",
+  "seed": 42,
+  "scope": "PostgreSQL, local Spark and Delta Lake, dbt and DuckDB. S3 simulated with Moto. Databricks SQL compiled offline.",
+  "aws_live": false,
+  "databricks_live": false,
+  "warehouse_timestamp_utc": "2026-12-21T14:54:36.233Z",
+  "source_violations": {
+    "empty_source_tables": 0,
+    "invalid_watermarks": 0,
+    "orders_missing_valid_parents": 0,
+    "nonconsecutive_lines": 0,
+    "invalid_item_history": 0,
+    "orders_without_items": 0,
+    "invalid_money": 0
+  },
+  "seed_replay_inserts": 0,
+  "bronze": {
+    "first_load": {
+      "stores": 12,
+      "customers": 2000,
+      "products": 240,
+      "orders": 20000,
+      "order_items": 80951,
+      "category_map": 8,
+      "state_regions": 11
+    },
+    "rows": 103222,
+    "unchanged_replay_writes": 0,
+    "versions_unchanged": true
+  },
+  "dbt": {
+    "snapshots": 2,
+    "models": 13,
+    "tests": 125
+  },
+  "spark": {
+    "matched_gold_tables": 6,
+    "rows": {
+      "stg_category_map": 8,
+      "stg_customers": 2000,
+      "stg_orders": 20000,
+      "stg_order_items": 80951,
+      "stg_products": 240,
+      "stg_state_regions": 11,
+      "stg_stores": 12,
+      "dim_store": 12,
+      "dim_customer": 2000,
+      "dim_product": 240,
+      "dim_date": 365,
+      "fct_sales": 80951,
+      "obt_sales": 80951
+    },
+    "checks": 125
+  },
+  "order_status": {
+    "cancelled": 394,
+    "completed": 18806,
+    "pending": 14,
+    "returned": 786
+  },
+  "completed_units": 110339,
+  "sales_usd": "829283.04",
+  "gross_profit_usd": "233173.85",
+  "dashboard_groups_matched": 432
+}

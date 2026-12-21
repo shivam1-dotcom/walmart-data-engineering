@@ -15,6 +15,10 @@ Turn retail transactions into a tested sales warehouse and a self-contained dash
 
 ## Preview without a database
 
+[Watch the narrated walkthrough](docs/walkthrough/retail-walkthrough.mp4) · [Open the offline tutorial](docs/walkthrough/README.md) · [Read the transcript](docs/walkthrough/transcript.md)
+
+Follow November pickup sales in Seattle from a filtered sales view to its CSV export and the checks behind the figures. The [chapter player](docs/walkthrough/index.html) works from an extracted checkout with the included report, captions and export.
+
 [Download the v0.1.0 offline dashboard](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.1.0/retail-dashboard.zip), extract the ZIP and open `retail-sales.html`. This standalone report contains synthetic aggregates. [Release notes and checksum](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0) are available with the source.
 
 ### Generate the same preview from source
@@ -109,6 +113,17 @@ The helper leaves its loopback PostgreSQL server running. Stop it without deleti
 
 A local run never needs paid infrastructure. [Databricks Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations) restricts networking and compute. The staged path avoids inbound connections to a laptop. Optional [S3 storage and requests](https://aws.amazon.com/s3/pricing/) can incur costs. Live cloud integration still requires environment-specific verification.
 
+## Verify a fresh synthetic run
+
+[Run the verification guide](docs/free-edition.md) to create a temporary loopback database, rebuild the complete fixture, replay Delta ingestion and compare every Gold row across SQL engines. With the Spark environment and local database ready, run the following in the activated virtual environment.
+
+```sh
+python -m deployment.local_run
+python -m deployment.cloud_run plan
+```
+
+[See the measured results](docs/verification-results.md). These commands stay local. Live verification requires a signed-in Free Edition workspace and an explicit confirmation. An optional S3 step checks the AWS Free account plan before accessing S3. The repository contains no cloud credentials or live deployment receipt.
+
 ## Verify the project
 
 ```sh
@@ -126,6 +141,7 @@ The default suite skips integrations that need a service. [Full tests and benchm
 .
 ├── .github/                 CI, dependency updates and contribution templates
 ├── .vscode/                 Interpreter guidance and project tasks
+├── deployment/              Isolated local verification and optional cloud checks
 ├── retail/                  Retailer profiles, CSV validation, CLI and releases
 ├── sql_source/              DDL, deterministic seed and independent checks
 ├── data/                    Synthetic lookups and ignored local outputs

@@ -23,6 +23,13 @@ Include the affected component and commit, expected impact, a minimal synthetic 
 - Use trusted configuration, input directories and notebook sources. Batch hashes detect corruption but provide no signer identity. Isolate writers, protect the manifest from tampering and reconcile the source after recovery.
 - Review dependency and browser-test updates, pinned actions and build inputs. [CI](.github/workflows/checks.yml) runs checks with read-only permissions, Gitleaks on available history and a Python lock advisory scan. Only the separate v0.1.0 publisher has repository write access. It requires a specifically titled push to the original repository's main branch, all six successful checks, the matching project version, an unused tag and the verified archive digest. It never checks out or executes project code. Neither scan guarantees the absence of leaks or vulnerable components. See [scope](docs/dependencies.md).
 
+## Optional verification environments
+
+- Keep [verification](docs/free-edition.md) on personal, synthetic-only resources. Confirm the Databricks plan in the browser. Warehouse size alone cannot establish the billing tier. The AWS guard requires the active Free account plan and rejects paid accounts even if promotional credits remain.
+- Use a dedicated CLI OAuth profile and temporary AWS sessions. Never paste an export-credentials response, authentication URL, account identifier, sign-in code or session file into an issue. Treat local CLI settings and credential processes as executable, trusted configuration.
+- Keep all of `.local/verification/` private, including success markers, job IDs, dbt logs, raw batches and DuckDB files. Reconcile the target and inspect existing resource ownership before retrying or cleaning up. The sample application requires a trusted local checkout and a single operator.
+- The walkthrough folder contains one explicitly allowlisted aggregate CSV and a fixed, synthetic HTML snapshot. Review changes to its manifest and sample totals alongside the underlying report. The automated checksum test detects changes but does not authenticate the publisher.
+
 ## Maintainer triage
 
 Acknowledge privately, reproduce with synthetic inputs, agree on impact and scope, and coordinate any fix and disclosure with affected parties. Include a regression test without sensitive details. Publish an advisory when appropriate and document the affected and fixed versions accurately.

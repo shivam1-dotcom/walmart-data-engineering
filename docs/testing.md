@@ -21,6 +21,8 @@ The default test suite skips service-dependent modules. Never report this subset
 
 The fixture creates and drops randomly named databases for each opted-in module. PostgreSQL tests cover schema migration, concurrent-safe seed retries, change IDs and constraints. Spark tests exercise staged Parquet, JDBC, Delta, recovery after a partial merge and a late commit. Warehouse tests include history changes, missing older records, cross-engine SQL and row equality. The three flags below require an actual disposable PostgreSQL service.
 
+The warehouse flag also enables the [full synthetic verification test](../tests/test_verification.py). It rebuilds a 20,000-order fixture and feeds real DuckDB rows through the Databricks report adapter. The [provider tests](../tests/test_cloud.py) use isolated files, SDK doubles and Moto. No CI job needs a cloud account. The [walkthrough checks](../tests/test_walkthrough.py) validate the offline assets, chapter and caption counts and the filtered export.
+
 ### Windows x64
 
 From PowerShell after [setup](step-01-setup.md), run the following in the project root. The local helper preserves existing credentials. A separate test directory avoids Windows temporary-directory permission conflicts.
@@ -77,7 +79,7 @@ The complete Spark stack was checked on Windows and Linux. On macOS the verified
 
 ## What coverage means
 
-`coverage.py` counts executable Python statements in `retail`, `sql_source`, `databricks_notebooks`, `scripts` and `airflow/dags`. The DAG source is in the denominator even though its real SDK tests run separately inside the image. The percentage excludes JavaScript, SQL, PowerShell, test code and library internals. No branch-coverage claim is made. CI checks an 85% minimum and publishes `coverage.xml` for seven days.
+`coverage.py` counts executable Python statements in `deployment`, `retail`, `sql_source`, `databricks_notebooks`, `scripts` and `airflow/dags`. The DAG source is in the denominator even though its real SDK tests run separately inside the image. The percentage excludes JavaScript, SQL, PowerShell, test code and library internals. No branch-coverage claim is made. CI checks an 85% minimum and publishes `coverage.xml` for seven days.
 
 ## Browser and scheduler checks
 

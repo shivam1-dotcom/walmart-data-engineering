@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added a [fresh local verification run](docs/free-edition.md) with a disposable PostgreSQL database, immutable synthetic batch, Delta replay checks and six-table Spark SQL comparison.
+- Added an optional Databricks Free Edition runner and a separate AWS Free account plan check. Tests cover wrong targets, modified inputs, failed replays, conflicting uploads and incomplete query results.
+- Added an [offline video tutorial](docs/walkthrough/README.md) with ten chapters, English captions, a transcript, the released dashboard, an example export and checksums.
+- Extended Python coverage to include deployment code. [Verification results](docs/verification-results.md) distinguish simulated services from live provider checks.
+
 ## [0.1.0](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0) · 2026-12-21
 
 First source release. This version builds on [the original review](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/bf090d7b9a22d6c6a038c2a927ec52546a9c5176). The original MIT license, chronological dbt result checks, contributor guidance and CI foundation are retained.
