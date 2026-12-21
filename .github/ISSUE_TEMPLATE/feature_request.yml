@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a reusable capability or documentation improvement.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What retail workflow is difficult today?
+      description: Give a concrete use case with fictional inputs.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and acceptance criteria
+      description: Include a result that can be verified without paid services where practical.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Alternatives and constraints
+      description: Consider replay safety, schema compatibility, sensitive data and added dependencies.

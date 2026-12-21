@@ -1,26 +1,42 @@
-# Contributing to the retail pipeline
+# Contributing to the retail framework
 
-Start with the [sample dashboard](README.md#preview-without-a-database). It works without credentials. For a first change, try reproducing a report discrepancy with a small synthetic fixture in `tests/test_report.py`.
+The fastest way to understand a change is to run [Corner Market](docs/quickstart.md), inspect the output and repeat the same run. A contribution can be a reproducible issue, a documentation correction, a synthetic fixture or code. Follow the [code of conduct](CODE_OF_CONDUCT.md) and [private reporting instructions](SECURITY.md).
 
-## Run the local checks
+## Good first contributions
 
-Use Git, Python 3.13, uv and Node.js from the project root. The first sync downloads the locked packages. These checks need no database or cloud account.
+| Small task | Where to start | What would demonstrate success |
+| --- | --- | --- |
+| Add a store timezone boundary case | [Retail tests](tests/test_retail.py) | A checkout just after midnight UTC appears on the previous local day in the expected store. |
+| Test a new vendor vocabulary | [Example profile](examples/corner-market/retail.toml) | An alias maps a new raw status to a canonical value. An unknown status fails with a field and row number. |
+| Add a dashboard regression case | [Browser tests](tests/dashboard.cjs) | A keyboard-only filter and reset preserve the expected total at a narrow width. |
+| Improve a recovery instruction | [Troubleshooting](docs/troubleshooting.md) | A reproducible error, safe diagnostic and verified recovery command use only synthetic data. |
+
+Search existing issues before starting a large change. For a new integration, explain the source contract, how it handles replays and what a contributor can test without credentials.
+
+## Development workflow
+
+1. Fork the repository or create a focused branch if you have write access. Start from the revision you intend to target. Use a descriptive branch such as `fix/late-checkout`.
+2. Set up Python 3.13 and uv 0.14.0 using [the guide](docs/step-01-setup.md). Use a clean checkout or an isolated dataset ID. Avoid existing databases and cloud writes.
+3. Reproduce the problem with the smallest useful synthetic input. Add a regression test, implement the change and run the relevant checks.
+4. Review `git diff --check`, `git diff --cached` and `git status --short`. Keep commits focused. Describe behavior, evidence, risk and anything you could not test in the PR.
 
 ```sh
-uv sync --locked --group warehouse --group dev
-uv run --no-sync ruff check sql_source databricks_notebooks scripts tests airflow
+uv sync --locked --group warehouse
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
 uv run --no-sync python -m pytest -q
 node --check dashboard/app.js
-uv run --no-sync python -m scripts.report --sample
+uv run --no-sync python -m retail demo
 ```
 
-For a Windows environment already configured with Spark, keep the Spark group installed by adding `--group spark` to the sync command. Use the [full local setup](README.md#run-the-full-local-pipeline) for database, Delta and warehouse changes. Record skipped integration tests in your pull request.
+For database, Delta or dbt changes, use [the full integration suite](docs/testing.md#full-integration-suite) and the Spark group. CI requires at least 85% Python statement coverage. Skipping unavailable local integrations is fine when explicitly disclosed. Changes affecting orchestration should include the results of DAG validation and, where possible, the container replay.
 
-## Prepare a change
+## Review checklist
 
-1. Fork the project or create a branch if you have write access. Keep changes focused on one behavior.
-2. Add a regression test. For sales changes, reconcile line keys and amounts and check mixed-category baskets. For ingestion changes, replay the same input twice and verify watermarks after a failed run.
-3. For dashboard changes, check the full year, one month, region and channel filters, then reset. Explain any changed sample totals and regenerate the fixture only from synthetic data.
-4. Review the staged diff. Exclude local credentials, generated reports and extracts. Open a pull request with the problem, approach and test results.
-
-For a bug report include the commit, OS, Python version, exact command, expected result and sanitized output. Follow [SECURITY.md](SECURITY.md) for sensitive issues.
+- Keep money in decimals and report aggregates in integer cents. Reconcile baskets separately from line and category counts. Test zero-sales periods, losses and status changes.
+- Exercise a duplicate replay, failure after a write, an older missing key and a conflicting timestamp. Keep watermark advances tied to successful batches.
+- For a schema change, update the [registry](databricks_notebooks/config/sources.py), adapters, typed Parquet contract, dbt tests and [dictionary](docs/data-dictionary.md). Add numbered migrations without editing previously applied SQL.
+- Verify offline rendering, labels, keyboard navigation and CSV contents when changing the dashboard. Regenerate tracked sample data only from the exact synthetic baseline and inspect it for private fields.
+- Pin new third-party actions to reviewed commit IDs. Update `uv.lock`, [the inventory](docs/dependencies.md) and checksum references alongside dependency changes. Explain why an added dependency is needed.
+- Keep real records, API tokens, generated reports, dbt targets and notebook output out of Git. Never paste credentials into an issue or PR.
+- Document user-visible changes in [the changelog](CHANGELOG.md). Submit only material you have the right to share under the [MIT license](LICENSE).

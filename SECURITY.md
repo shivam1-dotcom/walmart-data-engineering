@@ -1,12 +1,28 @@
-# Reporting a security issue
+# Security policy
 
-Use **Security → Report a vulnerability** on GitHub if enabled. If unavailable, open a general issue requesting a private contact channel without including details of the vulnerability. Wait for a private channel before sharing sensitive information.
+This is a source project with synthetic demonstrations. There is no supported production distribution or guaranteed response time. Report issues against an exact commit and identify the affected workflow.
 
-Include the affected commit, component, potential impact and a minimal reproduction using fictional records. Remove tokens, connection strings, personal information and private hostnames. Never attach a real database export, an environment file or a full Airflow log.
+## Report a vulnerability privately
 
-## Before publishing changes
+Use **Security → Report a vulnerability** if GitHub private reporting is available for this repository. See [GitHub's reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately). If it is unavailable, open a general issue requesting a private contact channel without disclosing details. Wait for a private response before sharing evidence.
 
-- Review staged files and Git history for credentials, including deleted configuration and notebook outputs. Revoke or rotate exposed credentials immediately.
-- Keep database URLs, cloud tokens and Airflow runtime files outside version control. Commit only templates with empty credential fields.
-- Use a disposable local database for development. Keep cloud storage private.
-- Treat generated dashboards as data exports. Inspect the embedded JSON before sharing even if the current screen is filtered.
+Include the affected component and commit, expected impact, a minimal synthetic reproduction, environment versions and mitigations already attempted. Exclude real customer records, private endpoints, credentials, full task logs, raw extracts and signed links. Do not test against another person's service.
+
+## If credentials may have leaked
+
+1. Revoke or rotate the credential with its issuer and review access logs. Notify the affected owner through a private channel.
+2. Restrict access to any exposed exports or artifacts. Identify affected commits, retained CI artifacts, logs, forks and caches without copying sensitive values into issues.
+3. Correct the source and rotate dependent runtime settings. Review [GitHub's history guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) before coordinating any history changes. Deleting a file from the latest commit leaves prior copies.
+
+## Boundaries and safe operation
+
+- Use synthetic data in tests. Inspect `git diff --cached` and all untracked paths. Ignore rules reduce accidents but cannot protect files that were already tracked. Keep profiles, password files and generated data under ignored paths with restricted access.
+- The scheduler uses an ignored runtime secret and locally generated Compose settings. The developer stack uses Simple Auth Manager and loopback only. Preserve encryption keys with metadata. Keep the Docker socket and service logs private.
+- Use role-based, least-privilege access. Prefer a read-only extract identity, private buckets, scoped Unity Catalog grants and verified TLS. Avoid secrets in shell arguments, notebook widgets and checked-in dbt profiles.
+- Treat Bronze, Silver, raw snapshots, DuckDB files and archived releases as sensitive. The OBT includes customer IDs. HTML embeds the **complete** aggregate dataset. A filter does not redact the underlying file. Small groups can still reveal information. Review every shared CSV.
+- Use trusted configuration, input directories and notebook sources. Batch hashes detect corruption but provide no signer identity. Isolate writers, protect the manifest from tampering and reconcile the source after recovery.
+- Review dependency and browser-test updates, pinned actions and build inputs. [CI](.github/workflows/checks.yml) uses read-only repository permissions, Gitleaks on available history and a Python lock advisory scan. Neither scan guarantees the absence of leaks or vulnerable components. See [scope](docs/dependencies.md).
+
+## Maintainer triage
+
+Acknowledge privately, reproduce with synthetic inputs, agree on impact and scope, and coordinate any fix and disclosure with affected parties. Include a regression test without sensitive details. Publish an advisory when appropriate and document the affected and fixed versions accurately.

@@ -1,0 +1,51 @@
+name: Bug report
+description: Reproduce a pipeline, setup or report error with synthetic data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow SECURITY.md and keep the details private.
+        Remove tokens, hostnames, personal data, and logs containing credentials.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected component
+      options:
+        - Setup and CLI
+        - PostgreSQL or CSV source
+        - Spark and Delta
+        - dbt and reconciliation
+        - Dashboard or export
+        - Docker and Airflow
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Revision and environment
+      description: Include the commit, OS, Python version and relevant adapter or engine versions.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Minimal steps with synthetic inputs
+      description: Include the sanitized command and whether it was an initial run, replay or backfill.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: Include row counts, amounts or a short redacted error when relevant.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Safe to share
+      options:
+        - label: I removed credentials and private data.
+          required: true
