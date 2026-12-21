@@ -14,6 +14,16 @@ This pipeline lands the five PostgreSQL tables and two small CSVs as Delta table
 
 The tests exercise both Spark readers locally. The cloud request shapes and S3 object operations are tested with doubles. Check actual permissions, networking and quotas in your account before scheduling cloud runs.
 
+## Validate the input contract
+
+The five registered operational tables can live in another lowercase PostgreSQL schema. Set `RETAIL_SOURCE_SCHEMA` before ingestion. Keep canonical field names and types. [CSV profiles](configuration.md#retailer-profiles) handle other file and column names without modifying SQL. The local Spark lake belongs to one retailer per checkout.
+
+- The staged PostgreSQL reader compares physical column names, types, precision and nullability inside the extraction transaction. A generated line total can be reported as nullable by PostgreSQL. Its actual values must still be present.
+- The batch reader checks the seven file hashes, lookup release, CSV contract, typed Parquet schema, row counts, required fields and watermark bounds. Missing Parquet statistics trigger a targeted column read. A digest detects accidental corruption. Trust only access-controlled input locations because someone with write access could replace both payload and manifest.
+- A direct JDBC read inspects the projected columns. An added unselected source column will only be detected by the staging catalog check. Use the staged path for strict physical drift checks.
+- Each Spark data frame is checked for unique positive keys, missing values, timestamp order and applicable line arithmetic. A newer version cannot change creation time. A different payload at the same update instant is a conflict. Correct the source before retrying.
+- A direct JDBC session can observe different versions on successive reads. Local Spark persists the checked frame while merging. For serverless use an immutable staged input where consistency across tables matters.
+
 ## Run locally
 
 Complete [Step 2](step-02-postgresql.md) first. Run in the repository root in Windows PowerShell.
@@ -108,7 +118,7 @@ $batch = Read-Host "Batch ID from stage"
 & $py -m databricks_notebooks upload --batch $batch --volume "/Volumes/$catalog/walmart_landing/retail"
 ```
 
-The SDK uploads the seven approved files and publishes `manifest.json` last. Existing files are protected from overwrite. If an upload stops midway, generate a fresh batch and upload that new ID. Alternatively, upload all eight files manually to a new folder in the managed volume. Use a unique batch path and keep completed files immutable.
+The SDK uploads the seven approved files and publishes `manifest.json` last. Existing files are protected from overwrite. If an upload stops midway, retry the identical batch. A known already-exists response triggers a streamed digest comparison. A conflicting object fails closed. Use a new ID for changed data. Alternatively, upload all eight files manually to a new folder in the managed volume. Use a unique batch path and keep completed files immutable.
 
 ### 4. Run Bronze and check the result
 
@@ -121,6 +131,7 @@ Open [bronze_job.py](../databricks_notebooks/bronze_job.py). Run the widget cell
 | `batch_path` | `/Volumes/<catalog>/walmart_landing/retail/<batch-id>` | Empty |
 | `jdbc_connection` | Empty | Name of a managed PostgreSQL connection |
 | `lookup_path` | Empty to use batch CSVs | Governed `s3://<bucket>/walmart/lookups/<release>` or a volume directory |
+| `source_schema` | Supplied by manifest | `retail` or compatible source schema |
 | `overlap_minutes` | `5` | `5` |
 | `backfill_start`, `backfill_end`, `backfill_tables` | Empty for incremental loads | Same |
 
@@ -144,6 +155,20 @@ For Databricks, use the same bounds in `backfill_start` and `backfill_end` and s
 - **Failure recovery.** Each table write is transactional. The tables do not share one atomic transaction. [The runner](../databricks_notebooks/ingestion/pipeline.py) appends all successful boundaries to the Delta log only after every write succeeds. A failed run can leave a partially updated table set. Downstream jobs must wait for the successful batch. Retrying updates only rows with strictly newer source timestamps.
 - **Snapshot lookups.** Each reference file has an explicit header and string schema. Blank values, padded fields and duplicate keys fail validation. An unchanged lookup needs no replacement. A changed file replaces its entire lookup table so removed mappings disappear.
 - **Limits.** This is timestamp-based incremental capture. It cannot reconstruct overwritten versions or detect hard deletes. Use status flags for logical removals. Long-running transactions can outlast the overlap, so reconcile periodically and replay wider windows as needed. Direct JDBC reads have independent statement snapshots. The staged route provides one shared source snapshot across all five tables.
+
+## Observe and recover
+
+`_bronze_runs` captures UTC bounds, input kind, rows read and written, per-table duration and Delta version. A no-change interval can advance the cursor after a successful load. Replaying an already committed cutoff returns an empty result. Backfills never move incremental cursors. Lookup changes require a new incremental cutoff.
+
+```sql
+select run_id, table_name, mode, upper_bound, rows_read, rows_written,
+       duration_ms, delta_version, completed_at
+from walmart_bronze._bronze_runs
+order by completed_at desc, table_name
+limit 14
+```
+
+Use one writer per namespace. If an earlier installation has a log without `delta_version`, complete a fresh incremental interval for all tables to populate versioned records before importing locally. Keep the old history. A partial write that advanced a physical table without its commit log blocks the local importer. Retry the failed input with the same scope before starting downstream work. A successful retry may write zero rows to tables already merged. See [recovery examples](troubleshooting.md).
 
 ## Verify recovery
 
