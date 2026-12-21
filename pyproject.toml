@@ -19,7 +19,7 @@ dependencies = [
 
 [dependency-groups]
 spark = [
-    "pyspark==4.0.5",
+    "pyspark==4.3.0",
     "delta-spark==4.0.1",
     {include-group = "warehouse"},
 ]

@@ -1168,12 +1168,12 @@ wheels = [
 
 [[package]]
 name = "pyspark"
-version = "4.0.5"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "py4j" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3e/ee/2377eee07ee94739e953231558040a5ee671092780a3eed0a9e175f059e7/pyspark-4.0.5.tar.gz", hash = "sha256:a0d44b0e7faf0458ad83b7aa664e7ed8b96beed8a55d66ce3b0dfac2309dfca6", size = 434376598, upload-time = "2026-10-27T18:39:58.059Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/b2/4e28aaffe28db4745ac5df3ee9115719c1b5da5cce4106bee99c82d1eb2c/pyspark-4.3.0.tar.gz", hash = "sha256:e8c517948eff7088a7aa07449aa8eafa4a15a8d50319de2525a6fd26622476c6", size = 455910862, upload-time = "2026-10-30T15:30:57.079Z" }
 
 [[package]]
 name = "pytest"
@@ -1570,7 +1570,7 @@ spark = [
     { name = "delta-spark", specifier = "==4.0.1" },
     { name = "deltalake", specifier = ">=1.4,<2" },
     { name = "duckdb", specifier = ">=1.4,<2.1" },
-    { name = "pyspark", specifier = "==4.0.5" },
+    { name = "pyspark", specifier = "==4.3.0" },
 ]
 warehouse = [
     { name = "dbt-duckdb", specifier = "==1.12.0" },
