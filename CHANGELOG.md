@@ -17,6 +17,7 @@ Changes under review relative to [the existing improvement branch](https://githu
 
 - Silver filters unchanged keys before ranking candidates. Per-key comparison still admits older records that are missing locally.
 - dbt refuses stale result artifacts and the report reconciles gross profit, units, orders and cents. The CSV route switches its current revision only after successful checks.
+- Local Spark retries transport failures across two Maven Central hosts. The same digest check applies before each artifact becomes visible in the cache.
 - Container images, actions and test assets use pinned versions or digests. The Windows bootstrap includes the local warehouse group. Existing Windows, PostgreSQL, Spark and Databricks entry points remain available.
 
 ### Upgrade notes

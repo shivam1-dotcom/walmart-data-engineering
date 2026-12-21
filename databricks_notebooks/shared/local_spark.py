@@ -3,8 +3,14 @@
 import hashlib
 import os
 import sys
+from http.client import IncompleteRead
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
+
+from databricks_notebooks.shared.events import event
 
 ROOT = Path(__file__).resolve().parents[2]
 # fmt: off
@@ -21,6 +27,48 @@ JARS = {
 # fmt: on
 
 
+REPOSITORIES = (
+    "https://repo.maven.apache.org/maven2",
+    "https://maven-central.storage-download.googleapis.com/maven2",
+)
+
+
+def _install_jar(name: str, target: Path) -> None:
+    """Try each pinned artifact on two Maven Central hosts without relaxing integrity."""
+    checksum = JARS[name]
+    for attempt in range(1, 4):
+        index = (attempt - 1) % len(REPOSITORIES)
+        url = f"{REPOSITORIES[index]}/{name}"
+        try:
+            with urlopen(url, timeout=90) as response:  # noqa: S310 - fixed HTTPS artifact list
+                data = response.read()
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead) as exc:
+            status = f"HTTP_{exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+            event(
+                "spark_artifact",
+                step=target.name,
+                source_kind="central" if index == 0 else "mirror",
+                attempt=attempt,
+                status="retry" if attempt < 3 else "failed",
+                error_type=status,
+            )
+            if attempt == 3:
+                raise RuntimeError(
+                    f"Could not download {target.name} after three attempts"
+                ) from None
+            sleep(2**attempt)
+            continue
+
+        if hashlib.sha256(data).hexdigest() != checksum:
+            raise ValueError(f"Checksum mismatch for {target.name}")
+        # A terminated process must not leave a truncated JAR under its final name.
+        with TemporaryDirectory(dir=target.parent) as directory:
+            pending = Path(directory) / target.name
+            pending.write_bytes(data)
+            pending.replace(target)
+        return
+
+
 def jars() -> list[Path]:
     directory = ROOT / ".tools" / "spark-jars"
     directory.mkdir(parents=True, exist_ok=True)
@@ -28,12 +76,7 @@ def jars() -> list[Path]:
     for name, checksum in JARS.items():
         path = directory / name.rsplit("/", 1)[1]
         if not path.exists():
-            url = f"https://repo.maven.apache.org/maven2/{name}"
-            with urlopen(url, timeout=120) as response:  # noqa: S310 - fixed Maven artifacts
-                data = response.read()
-            if hashlib.sha256(data).hexdigest() != checksum:
-                raise ValueError(f"Checksum mismatch for {path.name}")
-            path.write_bytes(data)
+            _install_jar(name, path)
         if hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
             raise ValueError(f"Unexpected local artifact {path.name}")
         paths.append(path)

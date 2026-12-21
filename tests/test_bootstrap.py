@@ -6,6 +6,7 @@ import sys
 from subprocess import CalledProcessError
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
+from urllib.error import HTTPError, URLError
 from zipfile import ZipFile
 
 import pytest
@@ -194,3 +195,56 @@ def test_preparation_will_not_overwrite_broken_credentials(scratch, invalid):
     assert settings.read_text() == data
     secrets = [key.partition("=")[2] for key in keys if len(key.partition("=")[2]) >= 32]
     assert secrets and all(secret not in str(failure.value) for secret in secrets)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        TimeoutError(),
+        URLError("redact-me"),
+        HTTPError("https://example.invalid", 429, "redact-me", {}, None),
+    ],
+)
+def test_spark_artifact_retry_is_bounded_and_verified(monkeypatch, scratch, capsys, fault):
+    payload = b"verified bytes"
+    monkeypatch.setattr(local_spark, "ROOT", scratch)
+    monkeypatch.setattr(
+        local_spark, "JARS", {"sample/demo.jar": hashlib.sha256(payload).hexdigest()}
+    )
+    sender = Mock(side_effect=[fault, io.BytesIO(payload)])
+    wait = Mock()
+    monkeypatch.setattr(local_spark, "urlopen", sender)
+    monkeypatch.setattr(local_spark, "sleep", wait)
+    (path,) = local_spark.jars()
+    assert path.read_bytes() == payload
+    assert local_spark.jars() == [path] and sender.call_count == 2
+    assert [c.args[0] for c in sender.call_args_list] == [
+        host + "/sample/demo.jar" for host in local_spark.REPOSITORIES
+    ]
+    wait.assert_called_once_with(2)
+    logged = capsys.readouterr().err
+    assert "redact-me" not in logged and '"status":"retry"' in logged
+    if isinstance(fault, HTTPError):
+        assert "HTTP_429" in logged
+
+
+def test_spark_artifact_retry_never_caches_partial_or_unverified_data(monkeypatch, scratch, capsys):
+    monkeypatch.setattr(local_spark, "ROOT", scratch)
+    monkeypatch.setattr(
+        local_spark, "JARS", {"sample/demo.jar": hashlib.sha256(b"good").hexdigest()}
+    )
+    sender = Mock(side_effect=URLError("redact-me"))
+    wait = Mock()
+    monkeypatch.setattr(local_spark, "urlopen", sender)
+    monkeypatch.setattr(local_spark, "sleep", wait)
+    with pytest.raises(RuntimeError, match="three attempts"):
+        local_spark.jars()
+    assert sender.call_count == 3
+    assert [c.args[0] for c in wait.call_args_list] == [2, 4]
+    logged = capsys.readouterr().err
+    assert "redact-me" not in logged and '"status":"failed"' in logged
+    sender.side_effect = [ConnectionError(), io.BytesIO(b"unverified")]
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        local_spark.jars()
+    assert sender.call_count == 5
+    assert not (scratch / ".tools" / "spark-jars" / "demo.jar").exists()

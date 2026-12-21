@@ -10,7 +10,7 @@ Start with the first failure. Keep the previous successful release, source extra
 | PowerShell refuses a script | Check your organization's execution policy. Use the documented individual Python commands in a reviewed checkout where possible. |
 | Windows pytest cannot write to a temporary directory | Pass a **new** dedicated `--basetemp` path under `.local` as in [testing](testing.md). pytest clears its base directory. Never point it at existing data. |
 | PostgreSQL will not start | Check `python -m scripts.local_postgres status`, the private server log and port 55432. The helper uses its own credentials. Preserve the data directory and original passwords. |
-| Spark cannot start or reports a checksum mismatch | Verify Java 21, available disk space, loopback access and the named artifact in `.tools`. Re-download only the affected file from the configured official source after reviewing the checksum. Never disable verification. |
+| Spark cannot start or reports a checksum mismatch | Verify Java 21, available disk space, loopback access and the named artifact in `.tools`. Transport failures get at most three attempts across Maven Central and a verified alternate host. The `spark_artifact` event identifies the artifact, attempt and failure code. A checksum mismatch stops immediately. Re-download only the affected file from the configured official source after reviewing the checksum. Never disable verification. |
 | The online source cannot be reached | Use the staged route. A remote container or notebook has its own loopback address. For remote PostgreSQL verify the direct host, database name, read permissions, TLS settings and certificate trust. |
 
 ## CSV and warehouse recovery
