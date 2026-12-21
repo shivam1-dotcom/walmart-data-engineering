@@ -4,23 +4,79 @@
     {
       "label": "Retail: Preview sample",
       "type": "process",
-      "command": "py",
-      "args": ["-3.13", "-m", "scripts.report", "--sample"],
+      "command": "python3",
+      "args": [
+        "-m",
+        "retail",
+        "sample"
+      ],
+      "problemMatcher": [],
+      "windows": {
+        "command": "py",
+        "args": [
+          "-3.13",
+          "-m",
+          "retail",
+          "sample"
+        ]
+      }
+    },
+    {
+      "label": "Retail: Run portable demo",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe"
+      },
+      "args": [
+        "-m",
+        "retail",
+        "demo"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
       "problemMatcher": []
     },
     {
-      "label": "Retail: Run local pipeline",
+      "label": "Retail: Run local pipeline (Windows x64)",
       "type": "process",
       "command": "powershell.exe",
-      "args": ["-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File", ".\\scripts\\run-local.ps1"],
-      "group": { "kind": "build", "isDefault": true },
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "RemoteSigned",
+        "-File",
+        ".\\scripts\\run-local.ps1"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Retail: Test without services",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe"
+      },
+      "args": [
+        "-m",
+        "pytest",
+        "-q"
+      ],
+      "group": "test",
       "problemMatcher": []
     },
     {
       "label": "Retail: Test Python, PostgreSQL, Spark and dbt",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": ["-m", "pytest", "-q"],
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": [
+        "-m",
+        "pytest",
+        "-q"
+      ],
       "options": {
         "env": {
           "WALMART_TEST_LOCAL": "1",
@@ -29,7 +85,10 @@
         }
       },
       "group": "test",
-      "problemMatcher": []
+      "problemMatcher": [],
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe"
+      }
     }
   ]
 }

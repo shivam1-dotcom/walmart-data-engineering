@@ -108,8 +108,44 @@ jobs:
           CHROME_PATH=$(command -v google-chrome)
           node tests/dashboard.cjs ".local/retail/corner-market/$release/retail-sales.html"
 
+  portable:
+    name: Portable demo on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - run: uv sync --locked --no-dev --group warehouse
+      - run: python -S -m retail sample
+      - run: uv run --no-sync python -m retail demo
+      - name: Check an unchanged second run
+        shell: bash
+        run: |
+          uv run --no-sync python -m retail demo
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".local/retail/corner-market")
+          record = json.loads((root / "current.json").read_text())
+          assert record["net_sales_cents"] == 8350 and record["completed_orders"] == 6
+          assert len(record["rows_written"]) == 7 and not any(record["rows_written"].values())
+          assert (root / record["release"] / "retail-sales.html").is_file()
+          PY
+
   compose:
-    name: Airflow build and startup
+    name: Airflow build, health and full local DAG
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -119,13 +155,48 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: python -m scripts.prepare_airflow
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: uv sync --locked --group spark
+      - name: Prepare the isolated local replay
+        run: |
+          python -m scripts.prepare_airflow
+          uv run --no-sync python -m retail stage --config examples/corner-market/retail.toml --batch ci --end 2026-01-01T00:00:00Z
+          uv run --no-sync python -m databricks_notebooks local --batch ci
       - name: Validate, build and wait for healthy services
         run: |
           docker compose --env-file .local/airflow.env config -q
           docker compose --env-file .local/airflow.env build airflow-init
           docker compose --env-file .local/airflow.env up -d --no-build --wait --wait-timeout 360
           curl -fsS http://127.0.0.1:8080/api/v2/monitor/health > /dev/null
+      - name: Verify a real scheduler run on synthetic Delta data
+        timeout-minutes: 8
+        run: |
+          stack() { docker compose --env-file .local/airflow.env "$@"; }
+          query() { stack exec -T metadata psql -U airflow -d airflow -At -v ON_ERROR_STOP=1 -c "$1"; }
+          for _ in {1..24}; do
+            registered=$(query "SELECT count(*) FROM dag WHERE dag_id='walmart_local'")
+            if [ "$registered" = 1 ]; then break; fi
+            sleep 5
+          done
+          test "$registered" = 1
+          stack exec -T airflow-scheduler airflow dags unpause walmart_local
+          stack exec -T airflow-scheduler airflow dags trigger -r retail_ci walmart_local
+          scope="dag_id='walmart_local' AND run_id='retail_ci'"
+          for _ in {1..55}; do
+            state=$(query "SELECT state FROM dag_run WHERE $scope")
+            if [ "$state" = success ] || [ "$state" = failed ]; then break; fi
+            sleep 5
+          done
+          query "SELECT task_id,state,try_number FROM task_instance WHERE $scope ORDER BY start_date"
+          test "$state" = success
+          test "$(query "SELECT count(*) FROM task_instance WHERE $scope AND state='success'")" = 4
       - name: Check service state and remove the ephemeral CI stack
         if: always()
         run: |
