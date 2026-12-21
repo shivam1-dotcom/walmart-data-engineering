@@ -29,10 +29,21 @@
 
 The offline replay uses local Spark, Delta Lake and a disposable PostgreSQL database. The Databricks adapter compiles SQL offline. Spark uses observed local snapshot history. The report adapter test feeds real DuckDB results through an API double. No external warehouse executes those tests.
 
-The [test guide](testing.md) describes coverage scope and the 85% minimum. The [GitHub checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml) report each revision separately. The local Airflow smoke test in CI uses the smaller Corner Market fixture. It does not run a managed cloud DAG.
+## Automated checks
+
+[Commit eef9b61](https://github.com/shivam1-dotcom/walmart-data-engineering/commit/eef9b611edac226eb008bcd35c1f90b82916e359) passed [all six GitHub checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50830489895). The release-only publishing step stayed skipped. The [test guide](testing.md) defines Python statement coverage and the 85% minimum.
+
+| Full suite | Passed | Missed statements | Total statements | Coverage |
+| --- | ---: | ---: | ---: | ---: |
+| Linux, GitHub Actions | 243 | 171 | 2,840 | 93.98% |
+| Windows, local checkout | 243 | 168 | 2,840 | 94.08% |
+
+Each run reported five Pydantic deprecation warnings in the Databricks adapter. Coverage excludes SQL, browser code and third-party libraries. It counts each executed Python statement regardless of whether a provider was simulated.
+
+The CI Airflow scheduler completed Delta loading, snapshots, model execution and tests on its first attempt with the smaller Corner Market fixture. The portable demo and replay passed on Windows and macOS. Offline browser checks exercised eight widths, keyboard filters and CSV export. The dependency audit found no known issues in 107 packages at scan time. The history scan reported no leaks in the fetched GitHub history. These checks cannot guarantee the absence of vulnerabilities or secrets.
 
 ## What remains unverified
 
-No live AWS account, bucket or Databricks job was used for this record. The branch cannot certify a billing plan, login, serverless workspace compatibility, IAM grants, workspace API permissions or live provider behavior without owner access. An AWS-free workspace run and an S3-assisted run are different checks. Only an S3-assisted run exercises real S3 reads and writes.
+No live AWS account, bucket or Databricks job was used for this record. The branch cannot certify a billing plan, login, serverless workspace compatibility, IAM grants, workspace API permissions or live provider behavior without owner access. A volume-only workspace run skips AWS. The S3-assisted route additionally tests private S3 reads and writes.
 
 Do not upload private run directories to demonstrate success. Compare a fresh local run with this aggregate record, then inspect a new provider receipt privately using [the verification guide](free-edition.md#4-inspect-a-live-run-or-retry-a-failure).

@@ -62,5 +62,34 @@
   "completed_units": 110339,
   "sales_usd": "829283.04",
   "gross_profit_usd": "233173.85",
-  "dashboard_groups_matched": 432
+  "dashboard_groups_matched": 432,
+  "test_run": {
+    "revision": "eef9b611edac226eb008bcd35c1f90b82916e359",
+    "workflow": "https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50830489895",
+    "coverage_scope": "Project Python statements",
+    "linux_ci": {
+      "passed": 243,
+      "warnings": 5,
+      "statements": 2840,
+      "missed": 171,
+      "percent": 93.98
+    },
+    "windows_local": {
+      "passed": 243,
+      "warnings": 5,
+      "statements": 2840,
+      "missed": 168,
+      "percent": 94.08
+    },
+    "airflow_demo": {
+      "profile": "Corner Market",
+      "successful_tasks": 4,
+      "attempts_per_task": 1
+    },
+    "portable_replay": [
+      "windows-2025",
+      "macos-15"
+    ],
+    "audit_packages": 107
+  }
 }
