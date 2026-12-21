@@ -55,7 +55,7 @@ addopts = "-ra"
 "tests/**/*.py" = ["S101"]
 
 [tool.coverage.run]
-source = ["retail", "databricks_notebooks", "scripts", "sql_source", "airflow/dags"]
+source = ["deployment", "retail", "databricks_notebooks", "scripts", "sql_source", "airflow/dags"]
 relative_files = true
 
 [tool.coverage.report]
