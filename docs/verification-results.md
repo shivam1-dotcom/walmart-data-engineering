@@ -4,7 +4,7 @@
 
 ## What changed
 
-| Area | At v0.1.0 | Verification branch |
+| Area | At v0.1.0 | At v0.2.0 |
 | --- | --- | --- |
 | Full-size pipeline | Separate setup, data, dbt and parity commands | One entry point with a new database, run directory and a success marker published last |
 | Optional cloud run | Parameterized notebook, Airflow DAG and manual setup | A gated operator command with upload checks, two distinct job runs, table versions and aggregate reconciliation |
@@ -38,12 +38,14 @@ The offline replay uses local Spark, Delta Lake and a disposable PostgreSQL data
 | Linux, GitHub Actions | 243 | 171 | 2,840 | 93.98% |
 | Windows, local checkout | 243 | 168 | 2,840 | 94.08% |
 
+These figures describe the verification commit before five release-packaging tests were added. The [GitHub Actions history](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml) records subsequent runs.
+
 Each run reported five Pydantic deprecation warnings in the Databricks adapter. Coverage excludes SQL, browser code and third-party libraries. It counts each executed Python statement regardless of whether a provider was simulated.
 
 The CI Airflow scheduler completed Delta loading, snapshots, model execution and tests on its first attempt with the smaller Corner Market fixture. The portable demo and replay passed on Windows and macOS. Offline browser checks exercised eight widths, keyboard filters and CSV export. The dependency audit found no known issues in 107 packages at scan time. The history scan reported no leaks in the fetched GitHub history. These checks cannot guarantee the absence of vulnerabilities or secrets.
 
 ## What remains unverified
 
-No live AWS account, bucket or Databricks job was used for this record. The branch cannot certify a billing plan, login, serverless workspace compatibility, IAM grants, workspace API permissions or live provider behavior without owner access. A volume-only workspace run skips AWS. The S3-assisted route additionally tests private S3 reads and writes.
+No live AWS account, bucket or Databricks job was used for this record. Local tests cannot certify a billing plan, login, serverless workspace compatibility, IAM grants, workspace API permissions or live provider behavior without owner access. A volume-only workspace run skips AWS. The S3-assisted route additionally tests private S3 reads and writes.
 
 Do not upload private run directories to demonstrate success. Compare a fresh local run with this aggregate record, then inspect a new provider receipt privately using [the verification guide](free-edition.md#4-inspect-a-live-run-or-retry-a-failure).

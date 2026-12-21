@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## [0.2.0](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.2.0) · 2026-12-21
+
+[Download the video](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-walkthrough.mp4) or [get the offline tutorial](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-walkthrough.zip). Extract the ZIP and open `index.html` for the chapter player and dashboard.
 
 - Added a [fresh local verification run](docs/free-edition.md) with a disposable PostgreSQL database, immutable synthetic batch, Delta replay checks and six-table Spark SQL comparison.
 - Added an optional Databricks Free Edition runner and a separate AWS Free account plan check. Tests cover wrong targets, modified inputs, failed replays, conflicting uploads and incomplete query results.
 - Added an [offline video tutorial](docs/walkthrough/README.md) with ten chapters, English captions, a transcript, the released dashboard, an example export and checksums.
 - Extended Python coverage to include deployment code. [Verification results](docs/verification-results.md) distinguish simulated services from live provider checks.
+- Added release packaging checks for file hashes, missing captions, the license and dashboard parity. The standalone MP4 is identical to the copy in the tutorial ZIP.
 
 ## [0.1.0](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0) · 2026-12-21
 

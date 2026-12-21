@@ -7,11 +7,17 @@ git clone https://github.com/shivam1-dotcom/walmart-data-engineering.git
 cd walmart-data-engineering
 ```
 
-The default branch is `main`. To reproduce the first release from a clean checkout, run `git switch --detach v0.1.0`. See the [environment guide](step-01-setup.md) for VS Code and Python setup.
+The default branch is `main`. To reproduce the video walkthrough release from a clean checkout, run `git switch --detach v0.2.0`. See the [environment guide](step-01-setup.md) for VS Code and Python setup.
 
 ## 1. View a finished report
 
-For the prebuilt version, get `retail-dashboard.zip` from the [v0.1.0 release](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0). Optionally compare its SHA-256 with `SHA256SUMS` using `Get-FileHash retail-dashboard.zip` in PowerShell, `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Extract the ZIP and open `retail-sales.html`.
+The [v0.2.0 release](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.2.0) offers three starting points.
+
+- [Video walkthrough](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-walkthrough.mp4) covers sales, profit, CSV exports and pipeline health in 3 minutes 9 seconds.
+- [Offline tutorial](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-walkthrough.zip) includes the chapter player, captions and dashboard. Extract it and open `index.html`.
+- [Dashboard only](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-dashboard.zip) includes the report and license. Extract it and open `retail-sales.html`.
+
+To check one download, compare its SHA-256 digest with the matching line in [SHA256SUMS](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/SHA256SUMS). For the dashboard, use `Get-FileHash retail-dashboard.zip` in PowerShell, `sha256sum retail-dashboard.zip` on Linux or `shasum -a 256 retail-dashboard.zip` on macOS.
 
 To build it yourself, run the following command in the source checkout.
 
