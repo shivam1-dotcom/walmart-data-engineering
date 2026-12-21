@@ -1,0 +1,22 @@
+# An independent, tiny US grocery example. Paths are relative to this file.
+id = "corner-market"
+title = "Corner Market"
+input = "csv"
+bronze_schema = "market_raw"
+schema_prefix = "market"
+
+[files]
+orders = "receipts.csv"
+
+# Map each canonical column to the actual CSV header.
+[columns.orders]
+order_id = "receipt"
+sales_channel = "fulfillment"
+
+[values."orders.status"]
+settled = "completed"
+void = "cancelled"
+
+[values."orders.sales_channel"]
+counter = "in_store"
+collect = "pickup"

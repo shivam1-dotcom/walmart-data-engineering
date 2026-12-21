@@ -10,7 +10,9 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
+from databricks_notebooks.config.runtime import DEFAULT_BRONZE, DEFAULT_SCHEMA, workspace
 from databricks_notebooks.config.sources import LOOKUPS, SOURCES, identifier
+from databricks_notebooks.shared.events import operation
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "dbt_walmart"
@@ -32,15 +34,28 @@ def copy_bronze(lake: Path, database: Path) -> dict[str, int]:
         conn.execute("set timezone='UTC'")
         conn.execute("begin transaction")
         conn.execute("create schema if not exists walmart_bronze")
-        log = DeltaTable(str(lake / "_bronze_runs")).to_pyarrow_table(
-            engine="datafusion", columns=["table_name", "mode"]
-        )
-        committed = {r["table_name"] for r in log.to_pylist() if r["mode"] != "backfill"}
+        log = DeltaTable(str(lake / "_bronze_runs")).to_pyarrow_table(engine="datafusion")
+        if "delta_version" not in log.column_names:
+            raise ValueError("Legacy Bronze log. Complete one incremental refresh before loading.")
+        conn.register("run_log", log)
+        conn.execute("create or replace table walmart_bronze._bronze_runs as select * from run_log")
+        rows = conn.execute("""
+            select table_name, max(delta_version)
+            from walmart_bronze._bronze_runs
+            group by table_name
+            having count(*) filter (where mode in ('incremental','snapshot')
+                                     and delta_version is not null) > 0
+        """).fetchall()
+        committed = dict(rows)
         for spec in (*SOURCES, *LOOKUPS):
             name = identifier(spec.name)
             if name not in committed:
                 raise ValueError(f"No successful initial load for {name}")
-            table = DeltaTable(str(lake / name)).to_pyarrow_table(engine="datafusion")
+            snapshot = DeltaTable(str(lake / name))
+            if snapshot.version() != committed[name]:
+                raise ValueError(f"Uncommitted changes in {name}. Retry Bronze before loading.")
+            # DeltaTable is pinned to the inspected version even if another writer advances.
+            table = snapshot.to_pyarrow_table(engine="datafusion")
             conn.register("delta_rows", table)
             conn.execute(
                 f"create or replace table walmart_bronze.{name} as select * from delta_rows"  # noqa: S608
@@ -60,10 +75,26 @@ def profile_dir() -> Path:
     return directory
 
 
-def dbt_environment(target: str, database: Path = DATABASE) -> dict[str, str]:
+def dbt_environment(
+    target: str,
+    database: Path = DATABASE,
+    *,
+    bronze_schema: str = DEFAULT_BRONZE,
+    local_schema: str = DEFAULT_SCHEMA,
+) -> dict[str, str]:
     env = os.environ.copy()
     env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
     env["DBT_USE_COLORS"] = "false"
+    if target in {"check", "local"}:
+        for key in list(env):
+            if key.startswith(("DATABRICKS_", "DBT_ENV_SECRET_", "AWS_")) or key in {
+                "DATABASE_URL",
+                "WALMART_STAGE_URL",
+                "WALMART_RUNTIME_FILE",
+            }:
+                env.pop(key)
+        env["RETAIL_BRONZE_SCHEMA"] = identifier(bronze_schema)
+        env["RETAIL_LOCAL_SCHEMA"] = identifier(local_schema)
     if target == "local":
         env["WALMART_DUCKDB_PATH"] = str(database.resolve())
     elif target == "check":
@@ -74,20 +105,20 @@ def dbt_environment(target: str, database: Path = DATABASE) -> dict[str, str]:
             DATABRICKS_CATALOG="offline",
             DBT_SCHEMA="walmart_dev",
         )
-        for name in ("DATABRICKS_TOKEN", "DBT_ENV_SECRET_DATABRICKS_TOKEN"):
-            env.pop(name, None)
     elif target == "databricks":
         config = Path(env.get("WALMART_RUNTIME_FILE") or ROOT / ".env")
-        for key, value in dotenv_values(config, interpolate=False).items():
-            if value and key.startswith(("DATABRICKS_", "DBT_")):
-                env.setdefault(key, value)
-        for key in ("DATABRICKS_HOST", "DATABRICKS_HTTP_PATH", "DATABRICKS_CATALOG"):
-            if not env.get(key):
-                raise ValueError(f"Set {key} to use the Databricks target")
-        identifier(env["DATABRICKS_CATALOG"])
-        identifier(env.get("DBT_SCHEMA", "walmart_dev"))
-        if env.get("WALMART_RUNTIME_FILE") and not env.get("DATABRICKS_TOKEN"):
-            raise ValueError("Unattended dbt needs a Databricks token in the Airflow secret file")
+        values = dotenv_values(config, interpolate=False)
+        for key in (
+            "DATABRICKS_HOST",
+            "DATABRICKS_HTTP_PATH",
+            "DATABRICKS_CATALOG",
+            "DATABRICKS_TOKEN",
+            "DBT_SCHEMA",
+            "RETAIL_BRONZE_SCHEMA",
+        ):
+            if not env.get(key) and values.get(key):
+                env[key] = values[key]
+        workspace(env, unattended=bool(env.get("WALMART_RUNTIME_FILE")))
         if env.get("DATABRICKS_TOKEN"):
             env["DBT_ENV_SECRET_DATABRICKS_TOKEN"] = env.pop("DATABRICKS_TOKEN")
     else:
@@ -110,6 +141,9 @@ def run_dbt(
     database: Path = DATABASE,
     artifacts: Path | None = None,
     quiet: bool = False,
+    bronze_schema: str = DEFAULT_BRONZE,
+    local_schema: str = DEFAULT_SCHEMA,
+    profiles: Path | None = None,
 ) -> None:
     if step not in (*STEPS, "debug", "docs", "compile"):
         raise ValueError("Unknown dbt command")
@@ -117,7 +151,10 @@ def run_dbt(
         raise ValueError("The offline check only supports compilation")
     dbt = Path(sys.executable).with_name("dbt.exe" if os.name == "nt" else "dbt")
     output = (artifacts or PROJECT / "target" / target).resolve()
-    env = dbt_environment(target, database)
+    if step in STEPS:
+        for pending in STEPS[STEPS.index(step) :]:
+            invalidate(output, pending)
+    env = dbt_environment(target, database, bronze_schema=bronze_schema, local_schema=local_schema)
     env["DBT_LOG_PATH"] = str(output / "logs")
     cli = [str(dbt), step]
     if step == "docs":
@@ -129,7 +166,7 @@ def run_dbt(
     cli.extend(
         [
             "--profiles-dir",
-            str(profile_dir()),
+            str(profiles or profile_dir()),
             "--project-dir",
             str(PROJECT),
             "--target-path",
@@ -138,17 +175,27 @@ def run_dbt(
             "databricks" if target == "check" else target,
         ]
     )
-    # Invalidate the previous outcome before invoking dbt so a failed rerun
-    # cannot leave a report pointing at an earlier successful quality gate.
-    if step in STEPS:
-        invalidate(output, step)
-    subprocess.run(cli, cwd=PROJECT, env=env, check=True)  # noqa: S603 - fixed dbt executable
-    result = output / "run_results.json"
-    if result.is_file() and step in STEPS:
-        shutil.copyfile(result, output / f"results-{step}.json")
-        print(
-            f"{step}: {len(json.loads(result.read_text('utf-8'))['results'])} succeeded", flush=True
-        )
+    with operation("dbt", step=step, mode=target) as metrics:
+        result = output / "run_results.json"
+        if step in STEPS:
+            # A zero exit without fresh artifacts cannot certify an earlier result.
+            result.unlink(missing_ok=True)
+        subprocess.run(cli, cwd=PROJECT, env=env, check=True)  # noqa: S603 - fixed executable
+        if step in STEPS:
+            if not result.is_file():
+                raise ValueError(f"Missing dbt result for {step}")
+            payload = json.loads(result.read_text("utf-8"))
+            rows = payload.get("results", [])
+            if (
+                not payload.get("metadata", {}).get("generated_at")
+                or not rows
+                or any(row["status"] not in {"success", "pass"} for row in rows)
+            ):
+                raise ValueError(f"Missing or failed dbt {step} results")
+            pending = output / f"results-{step}.tmp"
+            shutil.copyfile(result, pending)
+            pending.replace(output / f"results-{step}.json")
+            metrics["count"] = len(rows)
 
 
 def main() -> None:

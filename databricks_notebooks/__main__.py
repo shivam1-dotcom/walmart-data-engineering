@@ -11,6 +11,7 @@ from uuid import uuid4
 from dotenv import dotenv_values
 
 from databricks_notebooks.config.sources import SOURCES
+from databricks_notebooks.shared.events import operation
 from databricks_notebooks.shared.lookups import download, publish, read_release
 from databricks_notebooks.shared.staging import stage, upload_volume
 from databricks_notebooks.shared.windows import FLOOR, UTC, Window, parse_utc
@@ -21,7 +22,7 @@ LOOKUP_ROOT = ROOT / "data" / "lookups"
 LAKE = ROOT / ".local" / "bronze"
 
 
-def arguments() -> argparse.Namespace:
+def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("s3-publish", help="Publish immutable synthetic lookup CSVs only")
@@ -36,16 +37,18 @@ def arguments() -> argparse.Namespace:
     run.add_argument("--start", type=parse_utc, help="Inclusive backfill lower bound")
     run.add_argument("--end", type=parse_utc, help="Exclusive backfill upper bound")
     run.add_argument("--table", action="append", choices=[s.name for s in SOURCES])
-    run.add_argument("--overlap-minutes", type=int, default=5)
+    run.add_argument(
+        "--overlap-minutes", type=int, default=os.getenv("RETAIL_OVERLAP_MINUTES", "5")
+    )
     actions.add_parser("verify", help="Reconcile the local Delta tables to PostgreSQL")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def s3_settings():
     import boto3
 
     bucket = os.getenv("S3_BUCKET")
-    if not bucket:
+    if not bucket or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket):
         raise ValueError("Set S3_BUCKET to an existing private bucket")
     session = boto3.Session(
         profile_name=os.getenv("AWS_PROFILE") or None,
@@ -60,7 +63,7 @@ def batch_dir(name: str) -> Path:
     return LANDING / name
 
 
-def execute(args: argparse.Namespace):
+def execute(args: argparse.Namespace) -> dict | list[dict]:
     if args.action == "s3-publish":
         client, bucket, prefix = s3_settings()
         release = publish(client, bucket, prefix, LOOKUP_ROOT)
@@ -75,7 +78,13 @@ def execute(args: argparse.Namespace):
         )
         name = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ_") + uuid4().hex[:8]
         with connect() as conn:
-            report = stage(conn, batch_dir(name), payload, args.since)
+            report = stage(
+                conn,
+                batch_dir(name),
+                payload,
+                args.since,
+                source_schema=os.getenv("RETAIL_SOURCE_SCHEMA", "retail"),
+            )
         return {"batch": name, **report}
     if args.action == "upload":
         from databricks.sdk import WorkspaceClient
@@ -85,7 +94,7 @@ def execute(args: argparse.Namespace):
     if args.action == "verify":
         from databricks_notebooks.verify import reconcile
 
-        return reconcile(LAKE)
+        return reconcile(LAKE, source_schema=os.getenv("RETAIL_SOURCE_SCHEMA", "retail"))
 
     from databricks_notebooks.ingestion.pipeline import ingest
     from databricks_notebooks.ingestion.postgres import local_jdbc_options
@@ -96,6 +105,10 @@ def execute(args: argparse.Namespace):
         raise ValueError("Supply both --start and --end for backfills")
     bounds = Window(args.start, args.end, "backfill") if args.start else None
     batch = batch_dir(args.batch) if args.batch else None
+    if args.overlap_minutes < 0 or (args.table and not bounds):
+        raise ValueError("Check the nonnegative overlap and backfill table selection")
+    if not batch and not os.environ.get("DATABASE_URL"):
+        raise ValueError("Set DATABASE_URL or supply a staged batch")
     options = None if batch else local_jdbc_options(os.environ["DATABASE_URL"])
     spark = local_session()
     try:
@@ -107,6 +120,7 @@ def execute(args: argparse.Namespace):
             backfill=bounds,
             tables=tuple(args.table or ()),
             overlap_minutes=args.overlap_minutes,
+            source_schema=os.getenv("RETAIL_SOURCE_SCHEMA", "retail"),
         )
     finally:
         spark.stop()
@@ -116,7 +130,16 @@ def main() -> None:
     for key, value in dotenv_values(ROOT / ".env", interpolate=False).items():
         if value:
             os.environ.setdefault(key, value)
-    print(json.dumps(execute(arguments()), default=str, indent=2))
+    args = arguments()
+    try:
+        with operation("bronze_cli", step=args.action):
+            result = execute(args)
+    except Exception as exc:
+        raise SystemExit(
+            f"Bronze {args.action} failed ({type(exc).__name__}). "
+            "Check source settings, input contracts and run events."
+        ) from None
+    print(json.dumps(result, default=str, indent=2))
 
 
 if __name__ == "__main__":

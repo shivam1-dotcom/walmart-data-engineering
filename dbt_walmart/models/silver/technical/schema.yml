@@ -12,10 +12,12 @@ models:
         data_tests: [not_null]
       - name: state_code
         data_tests:
+          - not_null
           - relationships:
               arguments: {to: ref('stg_state_regions'), field: state_code}
       - name: store_type
         data_tests:
+          - not_null
           - accepted_values:
               arguments: {values: [supercenter, neighborhood_market]}
   - name: stg_customers
@@ -91,10 +93,16 @@ models:
           - not_null
           - relationships:
               arguments: {to: ref('stg_products'), field: product_id}
+      - name: line_number
+        data_tests: [not_null, positive]
       - name: quantity
         data_tests: [not_null, positive]
       - name: unit_price
         data_tests: [not_null, positive]
+      - name: discount_amount
+        data_tests: [not_null]
+      - name: unit_cost
+        data_tests: [not_null]
       - name: line_total
         data_tests: [not_null]
   - name: stg_category_map
@@ -102,6 +110,8 @@ models:
     columns:
       - name: category_code
         data_tests: [unique, not_null]
+      - name: category_name
+        data_tests: [not_null]
       - name: department
         data_tests: [not_null]
   - name: stg_state_regions

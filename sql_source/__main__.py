@@ -5,6 +5,8 @@ import json
 
 import psycopg
 
+from databricks_notebooks.shared.events import operation
+
 from .database import SourceError, connect, counts, migrate, sales_summary, validate
 from .seed.generate import SeedConfig
 from .seed.load import demo_change, seed
@@ -42,13 +44,15 @@ def run(args: argparse.Namespace) -> dict:
 def main() -> None:
     args = arguments()
     try:
-        result = run(args)
+        with operation("postgres", step=args.command):
+            result = run(args)
     except (SourceError, ValueError) as error:
         raise SystemExit(str(error)) from None
     except psycopg.Error as error:
-        # Display the server's primary message without dumping a DSN or COPY contents.
-        message = error.diag.message_primary or "Check DATABASE_URL and the PostgreSQL server."
-        raise SystemExit(f"PostgreSQL error: {message}") from None
+        code = error.sqlstate or "unavailable"
+        raise SystemExit(
+            f"PostgreSQL operation failed (SQLSTATE {code}). Check the server."
+        ) from None
     print(json.dumps(result, indent=2, default=str))
 
 

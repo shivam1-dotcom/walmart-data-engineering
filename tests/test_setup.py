@@ -54,8 +54,20 @@ def test_local_files_are_ignored():
         "data/generated/customers.csv",
         "data/landing/orders.csv",
         "airflow/logs/example.log",
+        "airflow/.env",
+        "sample.pass",
+        "local.env.testing",
+        "data/private/real.csv",
+        "examples/imported/customers.csv",
+        "junit.xml",
     }
-    public = {".env.example", "data/lookups/states.csv", "uv.lock"}
+    public = {
+        ".env.example",
+        "data/lookups/states.csv",
+        "uv.lock",
+        "airflow/include/runtime.env.example",
+        "examples/corner-market/csv/customers.csv",
+    }
     result = subprocess.run(  # noqa: S603 - fixed command and test paths
         [git, "check-ignore", "--no-index", "--", *sorted(private | public)],
         text=True,

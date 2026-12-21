@@ -44,7 +44,9 @@ def release_id(data: dict[str, bytes]) -> str:
 
 
 def object_prefix(prefix: str, release: str) -> str:
-    if not re.fullmatch(r"[A-Za-z0-9_/-]+", prefix) or not re.fullmatch(r"[a-f0-9]{20}", release):
+    if not re.fullmatch(
+        r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", prefix.strip("/")
+    ) or not re.fullmatch(r"[a-f0-9]{20}", release):
         raise ValueError("Invalid S3 prefix or lookup release")
     return f"{prefix.strip('/')}/{release}/"
 

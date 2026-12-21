@@ -24,6 +24,7 @@ from databricks_notebooks.ingestion.job import run_job  # noqa: E402
 
 dbutils.widgets.text("catalog", "")
 dbutils.widgets.text("schema", "walmart_bronze")
+dbutils.widgets.text("source_schema", "retail")
 dbutils.widgets.text("batch_path", "")
 dbutils.widgets.text("jdbc_connection", "")
 dbutils.widgets.text("lookup_path", "")

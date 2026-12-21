@@ -14,6 +14,10 @@
 !scripts/warehouse.py
 !scripts/trigger_bronze.py
 !databricks_notebooks/
+!databricks_notebooks/*.py
+!databricks_notebooks/config/
+!databricks_notebooks/ingestion/
+!databricks_notebooks/shared/
 !databricks_notebooks/**/*.py
 !data/
 !data/lookups/

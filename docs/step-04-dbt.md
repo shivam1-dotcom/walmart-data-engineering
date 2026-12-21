@@ -17,6 +17,8 @@ Invoke-Item .\data\generated\retail-sales.html
 
 The [runner](../scripts/warehouse.py) copies the source-controlled [profile template](../dbt_walmart/profiles.yml.example) to ignored `dbt_walmart/profiles.yml` if that file is missing. It preserves existing profiles. If `DBT_PROFILES_DIR` is set, it expects an existing `profiles.yml` there. A local run reads Delta through Arrow, replaces the seven input copies together, then executes `dbt snapshot`, `dbt run` and `dbt test`. It persists history in `.local/walmart.duckdb`. Keep one writer active at a time.
 
+The importer pins each Delta table to its inspected version. It requires a logged initial load and rejects versions ahead of the commit log. On existing installations, compare any private profiles with the current example before using custom schemas. The CSV runner writes a separate private profile and uses the same SQL graph.
+
 To inspect each stage independently, use the following **instead of** the combined run.
 
 ```powershell
@@ -60,7 +62,7 @@ The Databricks profile uses the [dbt Databricks adapter](https://docs.getdbt.com
 | Silver business | Four ephemeral models | Compute local trading dates, recognize completed lines and combine historical attributes with the current Silver version |
 | Gold | Six physical tables | Four dimensions, one line fact and one denormalized BI table |
 
-The [incremental macro](../dbt_walmart/macros/changed_rows.sql) compares by key. An old order discovered during a backfill still loads if its key is missing. A global maximum timestamp could skip it. This approach scans the latest Bronze keys, which is appropriate for the demo. At higher volumes use a bounded change feed or a reliable batch ledger to prune scans.
+The [incremental macro](../dbt_walmart/macros/changed_rows.sql) filters unchanged versions by key **before** ranking candidates. This reduces the number of rows sorted for update-light windows. The [measurement](testing.md#measure-incremental-selection) uses both Spark and DuckDB. An old order discovered during a backfill still loads if its key is missing. A global maximum timestamp could skip it. This approach scans the latest Bronze keys, which is appropriate for the demo. At higher volumes use a bounded change feed or a reliable batch ledger to prune scans.
 
 ### Slowly changing dimensions
 
@@ -107,6 +109,12 @@ where is_completed and sale_year = 2025
 
 Expected results are 18,806 orders, 110,339 units, $829,283.04 sales, $233,173.85 gross profit and 28.12% margin.
 
+## Check serving readiness
+
+The [generic tests](../dbt_walmart/macros/quality.sql) and [singular checks](../dbt_walmart/tests/) cover key uniqueness, allowed domains, relationships, source version agreement, contiguous histories, one current row, as-of key selection and checkout arithmetic. Bronze, the fact and the OBT are reconciled per line for recognized amounts, quantities, costs and profit. [The report](../scripts/report.py) also reconciles completed baskets and aggregate cents before writing HTML.
+
+The runner invalidates stale results when a step starts. The report requires successful snapshot, run and test artifacts in chronological order. A failed model or test can leave materialized warehouse relations. Expose checked artifacts to readers only after success. The [portable CSV runner](../retail/runner.py) handles that gate with a separate database and an atomic release pointer.
+
 ## Verify the Databricks SQL without a workspace
 
 ```powershell
@@ -118,7 +126,7 @@ The first command compiles the Databricks target with an offline placeholder cat
 
 ## Demonstrate a change safely
 
-With the local PostgreSQL service running, this opt-in test creates a separate database and temporary lake, changes a membership and a price and inserts a sale. It then recovers a missing older order and retries. It verifies the new version keys resolve to the correct attributes and every previous BI row is unchanged.
+With the local PostgreSQL service running, this opt-in test creates a separate database and temporary lake, changes a membership and a price and inserts a sale. It then recovers a missing older order and retries. It verifies the new version keys resolve to the correct attributes and every previous BI row is unchanged. The test then compiles the alternate adapter against the same isolated history, runs the compiled checks in Spark and compares every Gold row.
 
 ```powershell
 $env:WALMART_TEST_WAREHOUSE = "1"

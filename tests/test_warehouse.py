@@ -1,5 +1,6 @@
 """Configuration checks and a disposable PostgreSQL → Spark → dbt history exercise."""
 
+import json
 import os
 from decimal import Decimal
 
@@ -12,7 +13,7 @@ from databricks_notebooks.ingestion.pipeline import ingest
 from databricks_notebooks.ingestion.postgres import local_jdbc_options
 from databricks_notebooks.shared.local_spark import local_session
 from databricks_notebooks.shared.target import Target
-from scripts import warehouse
+from scripts import check_spark_sql, warehouse
 from sql_source.database import migrate
 from sql_source.seed.generate import SeedConfig
 from sql_source.seed.load import demo_change, seed
@@ -133,3 +134,20 @@ def test_versioned_sales_and_late_rows(isolated_database, scratch):
         """).fetchone()[0]
             == 1
         )
+
+    # Run the alternate adapter's compiled SELECTs against the *same* isolated
+    # history. Do not accidentally certify data from a developer's demo lake.
+    compiled = scratch / "compiled"
+    warehouse.run_dbt("check", "compile", artifacts=compiled, quiet=True)
+    manifest = json.loads((compiled / "manifest.json").read_text("utf8"))
+    spark = local_session()
+    try:
+        with duckdb.connect(str(database), read_only=True) as db:
+            db.execute("set timezone='UTC'")
+            result = check_spark_sql.verify(spark, db, scratch, manifest, bronze=delta)
+            tests = [n for n in manifest["nodes"].values() if n["resource_type"] == "test"]
+            assert result["spark_tests"] == len(tests) > 0
+            assert result["spark_rows"]["dim_customer"] == settings.customers + 1
+            assert result["spark_rows"]["obt_sales"] > 0
+    finally:
+        spark.stop()

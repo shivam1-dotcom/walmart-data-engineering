@@ -40,6 +40,8 @@ docker compose --env-file .local/airflow.env exec airflow-scheduler airflow dags
 
 Open [Airflow](http://127.0.0.1:8080) and sign in as `portfolio` with the generated password. The [Simple Auth Manager](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/auth-manager/simple/index.html) is for local learning. Recreating the API container can generate a new password. Do not expose this stack on a public interface.
 
+The Compose services have pinned image digests and bind the API to loopback. Docker rotates service logs, task processes cannot gain privileges on exec, and the init service validates the metadata connection after migration. Check the [configuration reference](configuration.md#compose-and-test-settings) before changing key files. Do not print the expanded Compose configuration into shared logs.
+
 ## 2. Try an offline replay
 
 Unpause `walmart_local` and trigger it in the UI, or use the CLI.
@@ -87,6 +89,8 @@ docker compose --env-file .local/airflow.env exec airflow-scheduler airflow dags
 docker compose --env-file .local/airflow.env exec airflow-scheduler airflow dags trigger walmart_databricks
 ```
 
+For nondefault namespaces, specify `RETAIL_SOURCE_SCHEMA`, `RETAIL_BRONZE_SCHEMA` and `DBT_SCHEMA` in the scheduler runtime file. `RETAIL_OVERLAP_MINUTES` controls replay overlap. Use a matching notebook and dbt profile. The manual widget path supports explicit backfills. Scheduled job parameters here are for incremental loads.
+
 ## 5. Retry and recover
 
 - Each task has two retries with exponential backoff starting at two minutes. Downstream steps require upstream success. The DAG has a three-hour timeout.
@@ -101,4 +105,4 @@ docker compose --env-file .local/airflow.env down
 
 ## What the reference run verified
 
-The Compose CLI accepted the five-service configuration. The Airflow SDK loaded and validated both DAGs and rendered the run context. The four local task commands ran in dependency order on the Windows interpreter. The tests exercise failure and retry paths with SDK doubles. Starting the Linux containers, checking their health and running the live cloud DAG require Docker Engine and authenticated cloud services.
+The Compose CLI accepted the five-service configuration. The Airflow SDK loaded and validated both DAGs and rendered the run context. The four local task commands ran in dependency order on the Windows interpreter. The tests exercise failure and retry paths with SDK doubles. [GitHub Actions](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50648593849) built the Linux image and verified the API, scheduler, processor and metadata database health checks. The [scheduler replay](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329725) also exercised the full `walmart_local` DAG against Spark Delta generated from the Corner Market CSVs. All four tasks succeeded on the first attempt. The live cloud DAG requires a permitted workspace and separate verification.

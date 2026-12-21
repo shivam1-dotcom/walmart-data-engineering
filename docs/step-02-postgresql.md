@@ -1,6 +1,6 @@
 # Step 2 · Build the PostgreSQL source
 
-[Project overview and ER diagram](../README.md) · [PostgreSQL DDL](../sql_source/ddl/001_retail.sql) · [Generator](../sql_source/seed/generate.py) · [Integration tests](../tests/test_postgres.py)
+[Source dictionary and ER diagram](data-dictionary.md) · [PostgreSQL DDL](../sql_source/ddl/001_retail.sql) · [Generator](../sql_source/seed/generate.py) · [Integration tests](../tests/test_postgres.py)
 
 This step creates and checks a transactional retail database. It contains synthetic sales only. Use either the bundled Windows helper or a dedicated PostgreSQL database you control.
 
@@ -36,7 +36,7 @@ Skip the local helper when using a remote source. Choose a **dedicated empty dat
 DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=require
 ```
 
-The placeholder illustrates the format. Use your actual provider URL. The local integration tests require the project-local Windows instance and never read this variable.
+The placeholder illustrates the format. Use your actual provider URL. Use a host and database name directly. Remote connections require `sslmode=require`, `verify-ca` or `verify-full`. Prefer `verify-full` with a trusted root. The integration suite uses disposable databases on the Windows instance or the [explicit loopback test server](testing.md), independent of this value. The example DDL, generator and validation queries target the fixed `retail` schema. `RETAIL_SOURCE_SCHEMA` selects an already compatible schema for the ingestion clients only.
 
 ## Create, populate and check the database
 
@@ -123,6 +123,6 @@ try {
 & $py scripts/local_postgres.py stop
 ```
 
-With the local server running the suite includes 28 tests. The integration fixture creates a randomly named test database, rolls back each test and removes that test database when finished. The tests include a second full 20,000-order load. For this Step 2 subset, 14 offline tests run without the flag and the PostgreSQL tests skip. See [Step 3](step-03-bronze.md) for ingestion tests and the [project test guide](../README.md#verify-the-project) for end-to-end coverage. Adapter deprecation warnings from Step 1 may appear.
+The integration fixture creates a randomly named database, rolls back each test and removes the database after the module. Tests include a second full 20,000-order load. Without the local test flag, database tests skip. See [Step 3](step-03-bronze.md) for ingestion and [testing](testing.md) for end-to-end coverage.
 
 Stopping the local process preserves the database. Run `start` to resume. If the port is occupied, review the server log and identify the conflicting service before taking any action. Never delete the data directory to resolve a connection error.

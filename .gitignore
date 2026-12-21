@@ -67,3 +67,26 @@ data/landing/*
 *.duckdb
 *.duckdb.wal
 *.bundle
+
+# Private imports, transient outputs and local test artifacts
+*.pass
+*.jks
+*.kdbx
+*.sqlite*
+*.pgpass
+*.credentials
+*.tfvars
+*.env.*
+!*.env.example
+!.env.example
+data/private/
+data/custom/
+*.csv
+!data/lookups/*.csv
+!examples/corner-market/csv/*.csv
+coverage.xml
+coverage.json
+junit.xml
+playwright-report/
+test-results/
+node_modules/

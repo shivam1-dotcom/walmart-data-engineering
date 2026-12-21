@@ -5,86 +5,124 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-  <title>Walmart retail · Sales performance</title>
+  <title>Retail analytics</title>
   <style>/* STYLES */</style>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to report</a>
   <header>
     <div class="shell bar">
       <div class="identity">
-        <svg class="mark" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-          <path d="M1 23h7v6H1zM11 13h7v16h-7zM21 2h7v27h-7z" fill="currentColor"/>
-          <path d="M1 13h7v7H1z" fill="#ffc455"/>
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+          <path d="M1 21h7v8H1zM11 12h7v17h-7zM21 2h7v27h-7z" fill="currentColor"/>
+          <path d="M1 11h7v7H1z" fill="#ffbd4a"/>
         </svg>
-        <strong>Walmart retail</strong><span class="tag">Portfolio</span>
+        <strong id="brand">Retail</strong>
       </div>
       <nav aria-label="Report view">
         <button id="sales-nav" aria-pressed="true" aria-controls="sales">Sales</button>
+        <button id="profit-nav" aria-pressed="false" aria-controls="profit">Profitability</button>
         <button id="pipeline-nav" aria-pressed="false" aria-controls="pipeline">Pipeline</button>
       </nav>
-      <span class="source-note">Synthetic data · USD</span>
+      <span id="source-note"></span>
     </div>
   </header>
-  <main class="shell">
-    <section id="sales" aria-labelledby="sales-title">
-      <div class="mast">
-        <div><h1 id="sales-title">Sales performance</h1><p id="scope" aria-live="polite"></p></div>
-        <div class="filters">
-          <label>Year<select id="year"></select></label>
-          <label>Region<select id="region"><option value="">All regions</option></select></label>
-          <label>Channel<select id="channel"><option value="">All channels</option></select></label>
-        </div>
+  <main id="main" class="shell" tabindex="-1">
+    <noscript>Enable JavaScript to view this standalone report. It makes no network requests.</noscript>
+    <div class="mast">
+      <div><h1 id="title">Sales overview</h1><p id="scope" aria-live="polite" aria-atomic="true"></p></div>
+      <div id="controls" class="filters">
+        <label>Year<select id="year"></select></label>
+        <label>Region<select id="region"><option value="">All regions</option></select></label>
+        <label>Store<select id="store"></select></label>
+        <label>Channel<select id="channel"><option value="">All channels</option></select></label>
+        <button id="clear" class="subtle">Reset</button>
+        <button id="export" class="primary-button">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 2v10M6 8l4 4 4-4M3 13v4h14v-4"/>
+          </svg>Export CSV
+        </button>
       </div>
-      <div id="metrics" class="metrics panel" aria-live="polite"></div>
-      <div class="primary">
-        <section class="panel trend">
-          <div class="head"><h2>Monthly net sales</h2><button class="reset" id="reset-month" disabled>Full year</button></div>
-          <div class="chart" id="chart" aria-label="Choose a trading month"></div>
-          <p class="hint" id="trend-hint"></p>
-        </section>
-        <section class="panel mix">
-          <div class="head"><h2>Sales by channel</h2><span class="fine" id="mix-period"></span></div>
-          <div id="mix-chart"></div>
-          <p id="mix-note" class="hint"></p>
-        </section>
-      </div>
+      <div id="health-flag" hidden></div>
+    </div>
+    <div id="metrics" class="metrics panel" aria-live="polite" aria-atomic="true"></div>
+    <p id="empty" hidden role="status">No completed orders match these filters. Select another period or reset the filters.</p>
+    <div id="compare" class="primary">
+      <section class="panel trend" aria-labelledby="trend-title">
+        <div class="head"><h2 id="trend-title">Monthly net sales</h2><button class="subtle" id="reset-month" disabled>Full year</button></div>
+        <div class="chart" id="chart" role="group" aria-label="Filter by trading month" aria-describedby="trend-hint"></div>
+        <p id="trend-hint" class="fine"></p>
+      </section>
+      <section class="panel mix">
+        <div class="head"><h2 id="mix-title">Sales by channel</h2><span class="fine" id="mix-period"></span></div>
+        <div id="mix-chart"></div>
+        <p id="mix-note" class="fine"></p>
+      </section>
+    </div>
+    <section id="sales" aria-label="Sales breakdown">
       <div class="bottom">
-        <section class="panel rank">
+        <section class="panel">
           <div class="head"><h2>Category performance</h2>
             <div class="toggle" role="group" aria-label="Rank categories by">
-              <button id="by-sales" aria-pressed="true">Sales</button><button id="by-units" aria-pressed="false">Units</button>
+              <button id="by-sales" aria-pressed="true">Sales</button>
+              <button id="by-units" aria-pressed="false">Units</button>
             </div>
           </div>
           <div id="categories"></div>
         </section>
-        <section class="panel leaders">
-          <div class="head"><h2>Leading stores</h2><span class="fine">By net sales</span></div>
-          <table>
-            <thead><tr><th>Store</th><th>Orders</th><th>Sales</th><th>Margin</th></tr></thead>
+        <section class="panel">
+          <div class="head"><h2>Leading stores</h2><span class="fine">Top 6 by sales</span></div>
+          <table aria-label="Leading stores by net sales">
+            <thead><tr><th scope="col">Store</th><th scope="col">Orders</th><th scope="col">Sales</th><th scope="col">Margin</th></tr></thead>
             <tbody id="stores"></tbody>
           </table>
         </section>
       </div>
-      <p class="foot">Each completed basket counts once. Sales exclude tax and reflect checkout discounts. Margin uses the cost recorded at checkout.</p>
+      <p class="foot">Each completed basket counts once. Sales exclude tax and reflect checkout discounts. Choose a month in the chart to filter. The CSV includes every selected store, month and channel.</p>
     </section>
-    <section id="pipeline" aria-labelledby="pipeline-title" hidden>
-      <div class="mast">
-        <div><h1 id="pipeline-title">From checkout to reporting</h1><p>Full local dataset · All dates and order statuses</p></div>
+    <section id="profit" aria-label="Profitability breakdown" hidden>
+      <div class="bottom">
+        <section class="panel">
+          <div class="head"><h2>Profit by category</h2><span class="fine">After discounts</span></div>
+          <table aria-label="Category contribution to gross profit">
+            <thead><tr><th scope="col">Category</th><th scope="col">Net sales</th><th scope="col">Profit</th><th scope="col">Margin</th></tr></thead>
+            <tbody id="category-profit"></tbody>
+          </table>
+        </section>
+        <section class="panel">
+          <div class="head"><h2>Store profitability</h2><span class="fine">By gross profit</span></div>
+          <table aria-label="All selected stores by profit">
+            <thead><tr><th scope="col">Store</th><th scope="col">Cost</th><th scope="col">Profit</th><th scope="col">Margin</th></tr></thead>
+            <tbody id="store-profit"></tbody>
+          </table>
+        </section>
       </div>
+      <p class="foot">Gross profit is net sales less merchandise cost at checkout. Margin divides total profit by net sales. Operating expenses are excluded. A dash means the ratio has no denominator.</p>
+    </section>
+    <section id="pipeline" aria-label="Pipeline checks" hidden>
       <div id="stages"></div>
       <div class="bottom">
-        <section class="panel"><div class="head"><h2>Bronze tables</h2><span class="fine">Delta Lake</span></div>
-          <table><thead><tr><th>Table</th><th>Rows</th></tr></thead><tbody id="source-tables"></tbody></table>
+        <section class="panel">
+          <div class="head"><h2>Bronze ingestion</h2><span id="ingestion" class="fine"></span></div>
+          <table aria-label="Most recent completed slice per input table">
+            <thead><tr><th scope="col">Source</th><th scope="col">Rows</th><th scope="col">Read</th><th scope="col">Written</th><th scope="col">Time</th></tr></thead>
+            <tbody id="source-tables"></tbody>
+          </table>
+          <p class="explain">Compare total rows with the rows read and written in each source’s latest successful load. An unchanged replay can write zero rows.</p>
         </section>
-        <section class="panel"><div class="head"><h2>Order reconciliation</h2></div>
-          <table><thead><tr><th>Status</th><th>Orders</th><th>Recognized</th></tr></thead><tbody id="statuses"></tbody></table>
-          <p class="explain">The fact table keeps every line. Only completed orders contribute to net sales. The BI table joins each line to its store, local date, and the customer and product versions effective at checkout.</p>
+        <section class="panel">
+          <div class="head"><h2>Order reconciliation</h2><span id="ledger" class="fine"></span></div>
+          <table aria-label="Orders and recognized sales by status">
+            <thead><tr><th scope="col">Status</th><th scope="col">Orders</th><th scope="col">Recognized</th></tr></thead>
+            <tbody id="statuses"></tbody>
+          </table>
+          <p id="quality-note" class="explain"></p>
         </section>
       </div>
-      <p class="foot">Local execution used PostgreSQL, CSV lookups, Spark, Delta and dbt with DuckDB. The Databricks and Airflow configurations are included separately.</p>
+      <p class="foot">Metrics describe the saved build across all dates and stores. Each dbt timer excludes process startup. This report makes no live service checks.</p>
     </section>
   </main>
-  <footer class="shell">Independent learning project · All transactions and stores are fictional.</footer>
+  <footer class="shell" id="source"></footer>
   <script type="application/json" id="report-data">/* AGGREGATES */</script>
   <script>/* APPLICATION */</script>
 </body>

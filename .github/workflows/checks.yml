@@ -1,0 +1,300 @@
+name: Retail pipeline checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retail-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: '1'
+  DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+
+jobs:
+  quality:
+    name: PostgreSQL, Spark, Delta and dbt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: uv sync --locked --group spark
+      - run: uv pip check && uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
+      - name: Start a disposable loopback database
+        run: |
+          export POSTGRES_PASSWORD
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          docker run -d --rm --name retail-test-db -e POSTGRES_PASSWORD -p 127.0.0.1::5432 \
+            postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+          port=$(docker port retail-test-db 5432/tcp | cut -d: -f2)
+          test -n "$port"
+          {
+            echo "RETAIL_TEST_PG_PASSWORD=$POSTGRES_PASSWORD"
+            echo "RETAIL_TEST_PG_PORT=$port"
+          } >> "$GITHUB_ENV"
+          timeout 90 bash -c 'until docker exec retail-test-db pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
+      - name: Test and measure all project Python packages
+        env:
+          WALMART_TEST_LOCAL: '1'
+          WALMART_TEST_WAREHOUSE: '1'
+          WALMART_TEST_SPARK: '1'
+        run: uv run --no-sync coverage run -m pytest -q --tb=short
+      - name: Enforce statement coverage
+        run: |
+          uv run --no-sync coverage xml
+          uv run --no-sync coverage report --fail-under=85
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-coverage
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compile the Databricks target offline
+        run: uv run --no-sync python -m scripts.warehouse check --quiet
+      - name: Stop the disposable database
+        if: always()
+        run: docker stop retail-test-db || true
+
+  dashboard:
+    name: Offline dashboard and retailer demo
+    outputs:
+      artifact: ${{ steps.preview.outputs.artifact-id }}
+      digest: ${{ steps.preview.outputs.artifact-digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: uv sync --locked --no-dev --group warehouse
+      - run: uv run --no-sync python -m retail demo
+      - name: Check offline filters, keyboard access and CSV exports
+        run: |
+          node --check dashboard/app.js
+          python -S -m retail sample
+          curl --retry 3 -fsSL https://registry.npmjs.org/playwright-core/-/playwright-core-1.62.1.tgz -o "$RUNNER_TEMP/browser.tgz"
+          digest=$(openssl dgst -sha512 -binary "$RUNNER_TEMP/browser.tgz" | openssl base64 -A)
+          test "$digest" = 'wPYSwEBJY9GHraISXqyqtx0na0LpO3XEX7jNDhntbex7tzUS7kLnZsOlFruFJB4Hi/rhDMjXGqHewDZ68nYZVw=='
+          mkdir -p "$RUNNER_TEMP/modules/playwright-core"
+          tar -xzf "$RUNNER_TEMP/browser.tgz" --strip-components=1 -C "$RUNNER_TEMP/modules/playwright-core"
+          release=$(jq -er .release .local/retail/corner-market/current.json)
+          export NODE_PATH="$RUNNER_TEMP/modules" CHROME_PATH
+          CHROME_PATH=$(command -v google-chrome)
+          node tests/dashboard.cjs ".local/retail/corner-market/$release/retail-sales.html"
+      - name: Collect the tested synthetic dashboard
+        run: |
+          mkdir "$RUNNER_TEMP/retail-preview"
+          cp LICENSE data/generated/retail-sales.html "$RUNNER_TEMP/retail-preview/"
+      - name: Archive the standalone report
+        id: preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retail-dashboard
+          path: ${{ runner.temp }}/retail-preview/
+          if-no-files-found: error
+          retention-days: 7
+
+  portable:
+    name: Portable demo on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - run: uv sync --locked --no-dev --group warehouse
+      - run: python -S -m retail sample
+      - run: uv run --no-sync python -m retail demo
+      - name: Check an unchanged second run
+        shell: bash
+        run: |
+          uv run --no-sync python -m retail demo
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".local/retail/corner-market")
+          record = json.loads((root / "current.json").read_text())
+          assert record["net_sales_cents"] == 8350 and record["completed_orders"] == 6
+          assert len(record["rows_written"]) == 7 and not any(record["rows_written"].values())
+          assert (root / record["release"] / "retail-sales.html").is_file()
+          PY
+
+  compose:
+    name: Airflow build, health and full local DAG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: uv sync --locked --group spark
+      - name: Prepare the isolated local replay
+        run: |
+          python -m scripts.prepare_airflow
+          uv run --no-sync python -m retail stage --config examples/corner-market/retail.toml --batch ci --end 2026-01-01T00:00:00Z
+          uv run --no-sync python -m databricks_notebooks local --batch ci
+      - name: Validate, build and wait for healthy services
+        run: |
+          docker compose --env-file .local/airflow.env config -q
+          docker compose --env-file .local/airflow.env build airflow-init
+          docker compose --env-file .local/airflow.env up -d --no-build --wait --wait-timeout 360
+          curl -fsS http://127.0.0.1:8080/api/v2/monitor/health > /dev/null
+      - name: Verify a real scheduler run on synthetic Delta data
+        timeout-minutes: 8
+        run: |
+          stack() { docker compose --env-file .local/airflow.env "$@"; }
+          query() { stack exec -T metadata psql -U airflow -d airflow -At -v ON_ERROR_STOP=1 -c "$1"; }
+          for _ in {1..24}; do
+            registered=$(query "SELECT count(*) FROM dag WHERE dag_id='walmart_local'")
+            if [ "$registered" = 1 ]; then break; fi
+            sleep 5
+          done
+          test "$registered" = 1
+          stack exec -T airflow-scheduler airflow dags unpause walmart_local
+          stack exec -T airflow-scheduler airflow dags trigger -r retail_ci walmart_local
+          scope="dag_id='walmart_local' AND run_id='retail_ci'"
+          for _ in {1..55}; do
+            state=$(query "SELECT state FROM dag_run WHERE $scope")
+            if [ "$state" = success ] || [ "$state" = failed ]; then break; fi
+            sleep 5
+          done
+          query "SELECT task_id,state,try_number FROM task_instance WHERE $scope ORDER BY start_date"
+          test "$state" = success
+          test "$(query "SELECT count(*) FROM task_instance WHERE $scope AND state='success'")" = 4
+      - name: Check service state and remove the ephemeral CI stack
+        if: always()
+        run: |
+          if test -f .local/airflow.env; then
+            docker compose --env-file .local/airflow.env ps -a
+            docker compose --env-file .local/airflow.env down --volumes
+          fi
+
+  security:
+    name: Advisory and full history checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - name: Scan Git history with a verified Gitleaks release
+        run: |
+          curl --retry 3 -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tgz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --log-opts=--all --redact=100 --no-banner .
+      - name: Check the complete Python lock against OSV
+        run: uv audit --locked
+
+  publish:
+    name: Publish the approved v0.1.0 dashboard and source release
+    needs: [quality, dashboard, portable, compose, security]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'shivam1-dotcom/walmart-data-engineering' &&
+      startsWith(github.event.head_commit.message, 'Publish retail release v0.1.0')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # This runner only reads data. Never check out or execute project code with write access.
+      - name: Verify the tested artifact and publish the exact main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          ARTIFACT: ${{ needs.dashboard.outputs.artifact }}
+          DIGEST: ${{ needs.dashboard.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.1.0
+          test "${MESSAGE%%$'\n'*}" = "Publish retail release $tag"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq 'length')" = 0
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "${DIGEST#sha256:}" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > retail-dashboard.zip
+          printf '%s  retail-dashboard.zip\n' "${DIGEST#sha256:}" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          test "$(unzip -Z1 retail-dashboard.zip | sort)" = $'LICENSE\nretail-sales.html'
+          gh api "repos/$GH_REPO/contents/pyproject.toml?ref=$GITHUB_SHA" --jq .content | base64 -d > metadata.toml
+          test "v$(python3 -I -c 'import tomllib; print(tomllib.load(open("metadata.toml","rb"))["project"]["version"])')" = "$tag"
+          url="https://github.com/$GH_REPO"
+          cat > notes.md <<EOF
+          **First public release of the retail data engineering framework.**
+
+          Download **retail-dashboard.zip**, extract it and open **retail-sales.html** in a browser. Select November to see how one month changes sales, profit and completed orders. No account, database or web server is required. SHA256SUMS covers the dashboard archive.
+
+          - Explore 20,000 synthetic orders with filters, a profit view, pipeline diagnostics and CSV export.
+          - Build the smaller Corner Market example from seven CSVs with DuckDB and dbt. Replay it to verify zero duplicate writes.
+          - Run PostgreSQL, Spark, Delta Lake and Airflow locally to practice incremental ingestion, historical dimensions and recovery.
+
+          [Quick start]($url/blob/$tag/docs/quickstart.md) · [Changes and upgrade notes]($url/blob/$tag/CHANGELOG.md) · [Verification run]($url/actions/runs/$GITHUB_RUN_ID)
+
+          The dashboard shows a saved run. Live S3 and Databricks deployments were outside release validation. This independent MIT-licensed project uses synthetic data and has no affiliation with Walmart.
+          EOF
+          gh release create "$tag" --repo "$GH_REPO" --target "$GITHUB_SHA" \
+            --title "Retail data engineering framework $tag" --notes-file notes.md \
+            retail-dashboard.zip SHA256SUMS

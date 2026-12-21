@@ -1,7 +1,9 @@
 [project]
 name = "walmart-data-engineering"
 version = "0.1.0"
-description = "An independent retail lakehouse portfolio using synthetic Walmart-style sales."
+description = "Configurable retail ingestion, dimensional history, reconciliation and offline BI."
+license = "MIT"
+readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "boto3>=1.38,<2",
@@ -27,6 +29,8 @@ warehouse = [
     "duckdb>=1.4,<2.1",
 ]
 dev = [
+    "coverage>=7.10,<8",
+    "jinja2>=3.1.6,<4",
     "pytest>=8,<10",
     "moto[s3]>=5,<6",
     "ruff>=0.12,<1",
@@ -49,3 +53,11 @@ addopts = "-ra"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
+
+[tool.coverage.run]
+source = ["retail", "databricks_notebooks", "scripts", "sql_source", "airflow/dags"]
+relative_files = true
+
+[tool.coverage.report]
+precision = 2
+show_missing = true

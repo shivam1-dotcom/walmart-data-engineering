@@ -126,10 +126,18 @@ def test_s3_first_publish_repeat_and_tamper():
 def test_volume_publish_and_incomplete_snapshot(scratch):
     folder = scratch / "batch_1"
 
-    def fake_extract(conn, directory, start):
+    def fake_extract(conn, directory, start, **kwargs):
+        import pyarrow.parquet as pq
+
         for source in SOURCES:
-            (directory / (source.name + ".parquet")).write_bytes(b"test fixture")
-        return {"start": start.isoformat(), "end": END.isoformat()}
+            pq.write_table(
+                arrow_schema(source).empty_table(), directory / (source.name + ".parquet")
+            )
+        return {
+            "start": start.isoformat(),
+            "end": END.isoformat(),
+            "counts": {source.name: 0 for source in SOURCES},
+        }
 
     with patch("databricks_notebooks.shared.staging.extract", side_effect=fake_extract):
         stage(None, folder, read_release(LOOKUP_ROOT))

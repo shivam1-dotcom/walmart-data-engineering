@@ -1,12 +1,12 @@
 """Source contracts shared by PostgreSQL, Parquet staging and Spark."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 def identifier(value: str) -> str:
-    if not re.fullmatch("[A-Za-z_][A-Za-z0-9_]*", value):
-        raise ValueError(f"Invalid SQL identifier: {value!r}")
+    if not isinstance(value, str) or not re.fullmatch("[A-Za-z_][A-Za-z0-9_]{0,62}", value):
+        raise ValueError("Invalid SQL identifier. Use 1 to 63 letters, digits or underscores.")
     return value
 
 
@@ -85,3 +85,31 @@ LOOKUPS = (
     Lookup("category_map", "category_code", ("category_name", "department")),
     Lookup("state_regions", "state_code", ("state_name", "region")),
 )
+
+
+def sources_for(schema: str) -> tuple[Source, ...]:
+    """Keep the canonical target names while selecting a retailer's PostgreSQL schema."""
+    name = identifier(schema)
+    if name != name.lower():
+        raise ValueError("The PostgreSQL schema must be lowercase")
+    return tuple(replace(spec, schema=name) for spec in SOURCES)
+
+
+def require_contract(spec: Source, actual: dict[str, str], *, jdbc: bool = False) -> None:
+    """Reject missing, unexpected and retyped fields before any lossy cast."""
+    expected = spec.columns
+    missing = expected.keys() - actual.keys()
+    extra = actual.keys() - expected.keys()
+    invalid = [
+        column
+        for column, dtype in expected.items()
+        if column in actual
+        and actual[column] != dtype
+        # PostgreSQL int2 can be widened to int by Spark's JDBC reader.
+        and not (jdbc and dtype == "SMALLINT" and actual[column] == "INT")
+    ]
+    if missing or extra or invalid:
+        raise ValueError(
+            f"Schema drift in {spec.name}: {len(missing)} missing, {len(extra)} unexpected, "
+            f"{len(invalid)} incompatible columns"
+        )

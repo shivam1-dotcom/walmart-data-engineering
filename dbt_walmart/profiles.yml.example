@@ -18,7 +18,7 @@ walmart:
     local:
       type: duckdb
       path: "{{ env_var('WALMART_DUCKDB_PATH', '../.local/walmart.duckdb') }}"
-      schema: walmart_dev
+      schema: "{{ env_var('RETAIL_LOCAL_SCHEMA', 'walmart_dev') }}"
       threads: 2
       settings:
         timezone: UTC

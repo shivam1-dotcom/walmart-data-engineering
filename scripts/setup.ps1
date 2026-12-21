@@ -42,6 +42,9 @@ try {
     if (Test-Path -LiteralPath '.\.venv\Lib\site-packages\pyspark\__init__.py') {
         $syncArgs += @('--group', 'spark')
     }
+    else {
+        $syncArgs += @('--group', 'warehouse')
+    }
     Invoke-CheckedCommand $uv $syncArgs
     Invoke-CheckedCommand $uv @('pip', 'check', '--python', '.\.venv\Scripts\python.exe')
     if (-not (Test-Path -LiteralPath '.env')) {

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from databricks_notebooks.shared.events import event
 from scripts import local_postgres as postgres
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +28,8 @@ def main() -> None:
         ),
         "DBT_PROFILES_DIR": str(ROOT / "dbt_walmart"),
         "PYTHONUTF8": "1",
+        "RETAIL_SOURCE_SCHEMA": "retail",
+        "RETAIL_OVERLAP_MINUTES": "5",
     }
     steps = [
         ("sql_source", "init"),
@@ -40,7 +43,7 @@ def main() -> None:
         steps.append(("scripts.check_spark_sql",))
     steps.append(("scripts.report",))
     for step in steps:
-        print("\nRunning", *step, flush=True)
+        event("demo", step=step[0], status="started")
         subprocess.run(  # noqa: S603 - fixed modules and arguments
             [sys.executable, "-m", *step], check=True, cwd=ROOT, env=env
         )

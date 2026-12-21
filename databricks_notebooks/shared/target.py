@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from databricks_notebooks.config.sources import Source, identifier
+from databricks_notebooks.config.sources import Source, identifier, require_contract
 
 if TYPE_CHECKING:
     from pyspark.sql import DataFrame, SparkSession
@@ -46,31 +46,56 @@ class Target:
     def read(self, table: str) -> DataFrame:
         return self.spark.read.table(self.name(table))
 
-    def write(self, table: str, frame: DataFrame, mode: str) -> None:
+    def version(self, table: str) -> int:
+        """Read Delta's table version while this job is the only writer."""
+        row = self.spark.sql(f"DESCRIBE HISTORY {self.name(table)} LIMIT 1").first()
+        return int(row.version)
+
+    def write(self, table: str, frame: DataFrame, mode: str, *, evolve: bool = False) -> None:
         writer = frame.write.format("delta").mode(mode)
+        if evolve:
+            writer = writer.option("mergeSchema", "true")
         if self.root is None:
             writer.saveAsTable(self.name(table))
         else:
             writer.save((self.root / identifier(table)).resolve().as_uri())
 
-    def merge(self, source: Source, frame: DataFrame) -> None:
+    def merge(self, source: Source, frame: DataFrame) -> int | None:
+        """Return changed rows when the Delta runtime supplies MERGE metrics."""
         if not self.exists(source.name):
             self.write(source.name, frame, "errorifexists")
             return
-        if set(self.read(source.name).columns) != set(frame.columns):
+        current = self.read(source.name)
+        if set(current.columns) != set(frame.columns):
             raise ValueError(f"Unexpected target columns for {source.name}")
+        require_contract(source, {k: t.upper() for k, t in current.dtypes if not k.startswith("_")})
         key, stamp = identifier(source.key), identifier(source.watermark)
+        different = " OR ".join(
+            f"NOT (current_row.{col} <=> incoming.{col})"
+            for col in source.columns
+            if col not in {key, stamp}
+        )
         view = "incoming_" + uuid4().hex
         frame.createOrReplaceTempView(view)
         try:
-            self.spark.sql(
+            result = self.spark.sql(
                 f"""
                 MERGE INTO {self.name(source.name)} AS current_row
                 USING {view} AS incoming
                 ON current_row.{key} = incoming.{key}
+                WHEN MATCHED AND (
+                    (incoming.{stamp} = current_row.{stamp} AND ({different}))
+                    OR (incoming.{stamp} > current_row.{stamp}
+                        AND incoming.created_at <> current_row.created_at)
+                ) THEN UPDATE SET {key} = CAST(raise_error('Conflicting source version') AS BIGINT)
                 WHEN MATCHED AND incoming.{stamp} > current_row.{stamp} THEN UPDATE SET *
                 WHEN NOT MATCHED THEN INSERT *
-                """
+                """  # noqa: S608 - identifiers and columns validated by the source registry
             ).collect()
+            if result:
+                metrics = result[0].asDict()
+                if {"num_inserted_rows", "num_updated_rows"} <= metrics.keys():
+                    return int(metrics["num_inserted_rows"]) + int(metrics["num_updated_rows"])
+            return None
         finally:
             self.spark.catalog.dropTempView(view)
