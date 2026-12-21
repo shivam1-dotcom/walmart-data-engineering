@@ -1,10 +1,12 @@
 """Exercise the complete synthetic pipeline and the provider SQL adapter without cloud access."""
 
 import os
+from uuid import uuid4
 
 import duckdb
 import pytest
 
+from databricks_notebooks.shared.target import Target
 from deployment import cloud_run as cr
 from deployment import common
 from deployment import local_run as local
@@ -89,3 +91,37 @@ def test_full_fixture_and_cloud_report_queries(monkeypatch, scratch):
     common.save(proof, {"manifest_sha256": "mismatch"})
     with pytest.raises(cr.Stop, match="Incomplete local validation"):
         prep.inputs(live=True)
+
+
+@pytest.mark.skipif(
+    os.environ.get("WALMART_TEST_WAREHOUSE") != "1",
+    reason="Requires the local synthetic database and Spark",
+)
+def test_named_delta_tables_and_ledger_queries(monkeypatch, scratch):
+    """Also exercise saveAsTable and the exact remote history queries on a local Spark catalog."""
+    monkeypatch.setattr(prep, "ROOT", scratch)
+    state, batch = prep.build()
+    expected = {**state["source_tables"], **state["lookup_rows"]}
+    prefix = "lab_" + uuid4().hex
+    catalog, schema = "spark_catalog", prefix + "_bronze"
+    path = (scratch / "managed").resolve().as_uri()
+    spark = local.local_session()
+    try:
+        # The session catalog is in memory. All Delta data lives under the temporary fixture.
+        spark.sql(f"CREATE SCHEMA `{catalog}`.`{schema}` LOCATION '{path}'")
+        target = Target(spark, catalog=catalog, schema=schema)
+        result = local.bronze(target, batch, expected)
+        assert result["delta_versions_unchanged"]
+
+        def statements(_client, _warehouse, statement):
+            return [
+                [None if cell is None else str(cell) for cell in row]
+                for row in spark.sql(statement).collect()
+            ]
+
+        monkeypatch.setattr(cr, "execute", statements)
+        history = cr.commit_evidence(None, "local", catalog, prefix)
+        assert {name: int(n) for name, n, _, _ in history} == expected
+        assert {name: target.read(name).count() for name in expected} == expected
+    finally:
+        spark.stop()

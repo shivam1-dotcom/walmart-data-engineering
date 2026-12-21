@@ -463,3 +463,34 @@ def test_deployment_order_and_recovery(payload, monkeypatch, replay_fails, scrat
     client.warehouses.list.return_value[0].id = "abcd1234"
     with pytest.raises(cr.Stop, match="Target changed"):
         cr.deploy("workspace")
+
+
+def test_login_command_discloses_the_plan_limit(monkeypatch, capsys):
+    import sys
+
+    client = fake_workspace()
+    monkeypatch.setattr(
+        cr, "approved_workspace", lambda: (client, "https://test.cloud.databricks.com")
+    )
+    monkeypatch.setattr(sys, "argv", ["verify", "check-login"])
+    cr.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["billing_tier_verified_by_api"] is False
+    client.jobs.create.assert_not_called()
+    client.warehouses.create.assert_not_called()
+
+
+def test_aws_guard_precedes_workspace_writes(payload, monkeypatch):
+    client = fake_workspace()
+    monkeypatch.setattr(
+        cr, "approved_workspace", lambda: (client, "https://test.cloud.databricks.com")
+    )
+    monkeypatch.setattr(cr, "inputs", lambda **kwargs: payload)
+    refuse = Mock(side_effect=cr.Stop("No active Free plan"))
+    monkeypatch.setattr(aw, "live_lookup", refuse)
+    with pytest.raises(cr.Stop, match="Free plan"):
+        cr.deploy("workspace", use_s3=True)
+    refuse.assert_called_once_with(payload[1], payload[0])
+    client.schemas.create.assert_not_called()
+    client.jobs.create.assert_not_called()
+    client.workspace.upload.assert_not_called()
