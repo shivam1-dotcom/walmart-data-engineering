@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:; connect-src 'none'; base-uri 'none'">
+<title>Retail dashboard walkthrough · v0.1.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7fb;color:#0b2949;font:16px/1.5 "Segoe UI",system-ui,sans-serif}header{background:#0b2949;color:white}.shell{width:min(1432px,94vw);margin:auto}.bar,.head,.tools{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.bar{min-height:66px;font-weight:650}.brand{display:flex;align-items:center;gap:12px;font-size:19px}.tag{font-size:14px;color:#c4d9ed}.head{padding:26px 0 22px}h1{font-size:clamp(27px,3vw,41px);line-height:1.1;margin:0 0 10px;letter-spacing:-.035em}p{margin:0}p,footer{color:#455f79}a{color:#0b58b6;text-underline-offset:4px;font-weight:600}a.primary{display:inline-flex;align-items:center;background:#145fc0;color:white;text-decoration:none;border-radius:10px;padding:13px 21px;gap:18px}a.primary:hover{background:#0a4697}a:focus-visible,button:focus-visible,summary:focus-visible,video:focus-visible{outline:3px solid #dd8404;outline-offset:4px}.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}.panel{background:white;border:1px solid #d4e0eb;border-radius:15px;box-shadow:0 3px 5px #11243c07}video{width:100%;aspect-ratio:16/9;display:block;background:#07192c;border-radius:14px 14px 0 0}.tools{padding:16px 20px;font-size:14px;justify-content:start;gap:10px 21px}aside{padding:17px 12px}h2{font-size:19px;margin:0 0 11px 12px}ol{list-style:none;margin:0;padding:0}button{display:flex;align-items:center;text-align:left;font:inherit;color:inherit;gap:17px;border:0;cursor:pointer;background:none;width:100%;padding:11px 12px;border-radius:9px;min-height:46px;line-height:1.25}button:hover{background:#f0f5fb}button[aria-current]{background:#e5f1ff;color:#0c509d;font-weight:650}time{font:15px Consolas,monospace;color:#446885}button[aria-current] time{color:#104d93}.practice{margin:20px 0 16px;padding:20px 24px;display:grid;grid-template-columns:2fr 1fr;gap:28px}.practice h2{margin-left:0}.amounts{border-left:1px solid #d3e0ed;padding-left:30px;align-self:center}.number{font-weight:700;font-size:30px;line-height:1.25;color:#0e569d}.detail{margin:18px 0}summary{padding:17px 22px;font-weight:650;font-size:18px;cursor:pointer}.copy{max-width:920px;padding:0 24px 22px}.copy h3{margin:16px 0 6px}.copy time{margin-right:10px}.copy p{line-height:1.65}footer{padding:5px 0 30px;font-size:14px}footer p{margin-top:8px}svg{flex-shrink:0}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr) 284px}.grid button{font-size:15px;gap:12px;min-height:44px}.practice{grid-template-columns:1.7fr 1fr}}
+@media(max-width:900px){.grid,.practice{grid-template-columns:1fr}ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.amounts{border-left:0;border-top:1px solid #d3e0ed;padding:15px 0 0}.practice{gap:14px}.head{padding:20px 0}.bar{padding:14px 0;gap:4px}.grid{gap:16px}}
+@media(max-width:600px){.shell{width:93vw}ol{grid-template-columns:1fr}.head{gap:14px}a.primary{width:100%;justify-content:center}.brand{font-size:17px}.practice,.copy{padding:16px}.tools{padding:14px}.copy h3{font-size:17px}.bar{align-items:start;flex-direction:column}.tag{margin-left:37px}.number{font-size:26px}.grid{display:flex;flex-direction:column}.grid>*{width:100%}.watch{position:sticky;top:0;z-index:2}}
+.spoken{display:none}@media(max-width:760px){.spoken{display:block;padding:11px 14px 1px;color:#163653;font-size:15px;line-height:1.4;min-height:74px}.watch{position:relative}}@media(max-width:480px){.spoken{min-height:96px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="shell bar"><div class="brand"><svg viewBox="0 0 30 30" width="26" height="26" aria-hidden="true"><path d="M1 21h7v8H1zM11 12h7v17h-7zM21 2h7v27h-7z" fill="white"/><path d="M1 11h7v7H1z" fill="#ffbd4a"/></svg>Retail analytics</div><div class="tag">v0.1.0 &nbsp; / &nbsp; Synthetic example</div></div></header>
+<main class="shell">
+<div class="head"><div><h1>November in Seattle</h1><p>Dashboard walkthrough &nbsp; · &nbsp; 3 min 9 sec &nbsp; · &nbsp; English narration and captions</p></div>
+<a class="primary" href="retail-sales.html" target="_blank" rel="noopener">Open the dashboard <span aria-hidden="true">↗</span></a></div>
+<div class="grid">
+<section class="watch panel" aria-label="Walkthrough video">
+<video id="player" aria-label="Walkthrough of the retail sales dashboard with spoken descriptions and on-screen captions" controls playsinline preload="metadata" poster="walkthrough-cover.jpg" src="retail-walkthrough.mp4">Use the MP4 link below to play this video.</video>
+<p class="spoken" aria-hidden="true">How much did one Seattle store sell through pickup orders in November?</p>
+<div class="tools"><a href="retail-walkthrough.mp4" download>Download MP4</a><a href="#transcript" id="jump">Read transcript</a><a href="retail-walkthrough.srt" download>Captions (.srt)</a><a href="retail-2025-11.csv" download>Example CSV</a></div>
+</section>
+<aside class="panel" aria-label="Video chapters"><h2>Jump to a chapter</h2><ol><li><button type="button" data-start="0.000"><time>00:00</time><span>November in Seattle</span></button></li>
+<li><button type="button" data-start="9.133"><time>00:09</time><span>Open the offline report</span></button></li>
+<li><button type="button" data-start="18.800"><time>00:18</time><span>Sales and average basket</span></button></li>
+<li><button type="button" data-start="36.800"><time>00:36</time><span>Filter by month, region, store and channel</span></button></li>
+<li><button type="button" data-start="73.767"><time>01:13</time><span>Verify the CSV export</span></button></li>
+<li><button type="button" data-start="84.200"><time>01:24</time><span>Compare sales with units sold</span></button></li>
+<li><button type="button" data-start="100.800"><time>01:40</time><span>Read profit and margin</span></button></li>
+<li><button type="button" data-start="128.033"><time>02:08</time><span>Check the saved pipeline run</span></button></li>
+<li><button type="button" data-start="176.200"><time>02:56</time><span>Use the mobile layout</span></button></li>
+<li><button type="button" data-start="182.500"><time>03:02</time><span>Try another store</span></button></li></ol></aside>
+</div>
+<section class="panel practice"><div><h2>Try the same filters</h2><p>In <strong>Sales</strong>, select <strong>November</strong> in the chart. Choose <strong>West</strong>, then <strong>Seattle, WA · 10</strong> and <strong>Pickup</strong>. Export the selection and compare its one row with the example CSV.</p></div>
+<div class="amounts"><p>Expected net sales</p><div class="number">$1,916.28</div><p>46 orders &nbsp; · &nbsp; $506.97 gross profit</p></div></section>
+<details id="transcript" class="panel detail"><summary>Full transcript</summary><div class="copy"><h3><time>00:00</time>November in Seattle</h3><p>How much did one Seattle store sell through pickup orders in November? Let’s find the answer, then check the numbers against the pipeline.</p>
+<h3><time>00:09</time>Open the offline report</h3><p>Download the dashboard ZIP from the GitHub release and extract it. Open retail-sales.html in your browser. It works offline.</p>
+<h3><time>00:18</time>Sales and average basket</h3><p>The Sales tab starts with a full year of synthetic data from twelve stores. Only completed orders count toward revenue. Here, that’s 18,806 baskets. Divide net sales by those baskets and you get $44.10 per order.</p>
+<h3><time>00:36</time>Filter by month, region, store and channel</h3><p>November is the tallest bar. Hover over it to see the exact amount. Click it to filter the totals. November brought in just under $123,000. Choose West under Region. The store list now shows only that region. Select Seattle, store ten. That leaves 256 completed orders. Now switch the channel to Pickup. Those 46 orders brought in $1,916.28 after discounts. The chart on the right keeps the other channels visible for comparison.</p>
+<h3><time>01:13</time>Verify the CSV export</h3><p>Click Export CSV to save just the filtered results. The file has one summary row for Seattle pickup, including sales, cost and profit.</p>
+<h3><time>01:24</time>Compare sales with units sold</h3><p>Reset the filters to bring back the full year and all twelve stores. Scroll down. Electronics leads by sales, with over $176,000. Switch to Units and grocery takes the lead, with more than 43,000 items.</p>
+<h3><time>01:40</time>Read profit and margin</h3><p>For a different question, open Profitability. How much did the stores keep after merchandise costs? Subtract the cost of goods from net sales and you get about $233,000 in gross profit. That’s a 28.1% gross margin, before operating expenses. Compare the margins below. Electronics earned about 31 cents per sales dollar. Grocery earned about 26.</p>
+<h3><time>02:08</time>Check the saved pipeline run</h3><p>Open Pipeline to check the saved build behind the report. Spark loads seven source tables into Delta Lake. This first layer is called Bronze. Two snapshots preserve changes to customer and product records. dbt cleans the records in Silver and builds the sales tables in Gold. All 125 data tests passed on this build. See the zeros in the Written column? This repeat run found no new rows to write. The order table explains why only completed baskets contributed to sales. All 80,951 order lines matched across the fact table and the reporting table. These checks describe a saved local run. The report doesn’t monitor live cloud services.</p>
+<h3><time>02:56</time>Use the mobile layout</h3><p>On a smaller screen the same controls stack vertically. Tap November to get the same result.</p>
+<h3><time>03:02</time>Try another store</h3><p>Try another store, export your selection, and compare its margin with Seattle’s.</p></div></details>
+<footer>Independent project using synthetic data. No affiliation with Walmart. The video uses a locally synthesized voice. It shows the released offline dashboard with added annotations. The pipeline tab describes a saved local build.<p><a href="https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0">GitHub release</a> &nbsp; · &nbsp; <a href="https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50717563228">Release checks</a> &nbsp; · &nbsp; <a href="LICENSE">MIT license</a> &nbsp; · &nbsp; <a href="README.md" download>Verification notes</a></p></footer>
+</main>
+<script>
+const video=document.querySelector('video'),items=[...document.querySelectorAll('li button')];
+const cues=[[0,"How much did one Seattle store sell through pickup orders in November?"],[4.833333333333333,"Let’s find the answer, then check the numbers against the pipeline."],[9.133333333333333,"Download the dashboard ZIP from the GitHub release and extract it."],[13.4,"Open retail-sales.html in your browser. It works offline."],[18.8,"The Sales tab starts with a full year of synthetic data from twelve stores."],[23.9,"Only completed orders count toward revenue. Here, that’s 18,806 baskets."],[30.866666666666667,"Divide net sales by those baskets and you get $44.10 per order."],[36.8,"November is the tallest bar. Hover over it to see the exact amount."],[41.93333333333333,"Click it to filter the totals. November brought in just under $123,000."],[48.36666666666667,"Choose West under Region. The store list now shows only that region."],[53.3,"Select Seattle, store ten. That leaves 256 completed orders."],[59.1,"Now switch the channel to Pickup."],[61.733333333333334,"Those 46 orders brought in $1,916.28 after discounts."],[69.33333333333333,"The chart on the right keeps the other channels visible for comparison."],[73.76666666666667,"Click Export CSV to save just the filtered results."],[78.2,"The file has one summary row for Seattle pickup, including sales, cost and profit."],[84.2,"Reset the filters to bring back the full year and all twelve stores."],[88.63333333333334,"Scroll down. Electronics leads by sales, with over $176,000."],[95.1,"Switch to Units and grocery takes the lead, with more than 43,000 items."],[100.8,"For a different question, open Profitability. How much did the stores keep after merchandise costs?"],[107.8,"Subtract the cost of goods from net sales and you get about $233,000 in gross profit."],[115.13333333333334,"That’s a 28.1% gross margin, before operating expenses."],[120.4,"Compare the margins below. Electronics earned about 31 cents per sales dollar. Grocery earned about 26."],[128.03333333333333,"Open Pipeline to check the saved build behind the report."],[132.43333333333334,"Spark loads seven source tables into Delta Lake. This first layer is called Bronze."],[138.2,"Two snapshots preserve changes to customer and product records."],[142.4,"dbt cleans the records in Silver and builds the sales tables in Gold."],[147.76666666666668,"All 125 data tests passed on this build."],[151.93333333333334,"See the zeros in the Written column? This repeat run found no new rows to write."],[157.13333333333333,"The order table explains why only completed baskets contributed to sales."],[162.46666666666667,"All 80,951 order lines matched across the fact table and the reporting table."],[169.9,"These checks describe a saved local run. The report doesn’t monitor live cloud services."],[176.2,"On a smaller screen the same controls stack vertically. Tap November to get the same result."],[182.5,"Try another store, export your selection, and compare its margin with Seattle’s."]];
+function active(){
+ const line=cues.filter(c=>c[0]<=video.currentTime+.01).pop()||cues[0];
+ const spoken=document.querySelector('.spoken');
+ if(spoken.textContent!==line[1])spoken.textContent=line[1];
+ const current=items.filter(b=>Number(b.dataset.start)<=video.currentTime+.01).pop()||items[0];
+ for (const b of items) if(b===current)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+}
+for(const b of items)b.addEventListener('click',async()=>{
+ video.currentTime=Number(b.dataset.start);
+ if(window.innerWidth<=900)video.scrollIntoView({block:'start'});
+ try {await video.play()}catch(e){video.focus()}
+ active();
+});
+document.querySelector('#jump').addEventListener('click',()=>{document.querySelector('#transcript').open=true});
+document.querySelector('.primary').addEventListener('click',()=>video.pause());
+video.addEventListener('timeupdate',active);
+video.addEventListener('seeked',active);
+active();
+</script></body></html>
