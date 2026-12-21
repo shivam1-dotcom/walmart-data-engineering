@@ -1,6 +1,6 @@
 # Engineering audit and verification
 
-**Scope.** The source inventory is the [123-file review revision](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/bf090d7b9a22d6c6a038c2a927ec52546a9c5176), based on [the original main revision](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/ca1232a08e323e2d0383533f5d472c2fb0443aa0). The implementation continues that history on `feature/retail-framework`. The assessment covers repository contents, accessible Git history, local test executions and [six GitHub CI jobs](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212). It does not certify a production deployment.
+**Scope.** The source inventory is the [123-file review revision](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/bf090d7b9a22d6c6a038c2a927ec52546a9c5176), based on [the original main revision](https://github.com/shivam1-dotcom/walmart-data-engineering/tree/ca1232a08e323e2d0383533f5d472c2fb0443aa0). The implementation continues that history on `feature/retail-framework`. The assessment covers repository contents, accessible Git history, local test executions and [six GitHub CI jobs](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139). It does not certify a production deployment.
 
 ## Inventory and findings
 
@@ -38,22 +38,26 @@ The prior improvement touched eight paths. Its MIT license, contribution and sec
 
 ## Evidence
 
-The measurements below identify the specific runs and boundaries. The [test guide](testing.md) has commands and benchmark samples.
+The measurements below cover the [verified implementation at f45dbca](https://github.com/shivam1-dotcom/walmart-data-engineering/commit/f45dbcaf1b7b0e235248ea912dca35bdc2b9a4c4) on 21 December 2026. All six CI jobs passed. The same Python tests ran on Windows and Linux. Their totals should not be added together. The [test guide](testing.md) has commands and benchmark samples.
 
 | Check | Observed result |
 | --- | --- |
 | Original Windows Python baseline | 75 tests passed initially. Three temporary-directory setup errors were rerun successfully in isolated storage. Combined coverage was 979 of 1,463 statements, 66.92%, across the three original application packages. |
-| Expanded Windows implementation | 189 tests passed with five adapter warnings. 2,101 of 2,255 statements, **93.17%**, including the new CLI and the DAG directory. The larger denominator means this is not a fixed-file comparison. |
-| [Linux integration](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329997) | 189 passed with five warnings. **93.08%** statement coverage. The real PostgreSQL, Spark, Delta and dbt groups ran. |
+| Expanded Windows implementation | 197 tests passed with five adapter deprecation warnings in 248.34 seconds. 2,124 of 2,278 statements, **93.24%**, including the new CLI and the DAG directory. The baseline used a smaller denominator. |
+| [Linux integration](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139/job/156492474347) | 197 passed with five warnings in 214.77 seconds. 2,122 of 2,278 statements, **93.15%** coverage. The real PostgreSQL, Spark, Delta and dbt groups ran. |
 | Windows reference build | 103,222 rows across seven inputs, two snapshots, 13 materialized models, four ephemeral models, 125 passing dbt tests and 125 successful compiled SQL checks in local Spark. All six Gold row multisets matched in both directions. |
 | Financial controls | 80,951 unique line keys across all statuses. 18,806 completed baskets, 110,339 recognized units, $829,283.04 net sales and $233,173.85 gross profit. |
-| [macOS](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329497) and [Windows](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329769) | Both ran the portable sample and two builds. The second run wrote zero rows in all seven tables and retained 8,350 cents net sales. |
-| [Airflow](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329725) | Two SDK tests and validated Compose startup. All four scheduled local tasks passed on their first attempts against a real synthetic Delta lake. |
-| [Dashboard](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329892) | Offline Chrome, eight widths from 320 to 1,366 pixels, three views, keyboard month selection, reset, CSV checks, a negative month and an empty selection. |
-| [Security checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50711985212/job/156484329705) | No Gitleaks finding in the available checkout history. No known vulnerabilities or adverse statuses in 107 locked Python distributions at scan time. [License inventory and limits](dependencies.md). |
+| [macOS](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139/job/156492474234) and [Windows](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139/job/156492474247) | Both ran the portable sample and two builds. The second run wrote zero rows in all seven tables and retained 8,350 cents net sales. |
+| [Airflow](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139/job/156492474240) | Two SDK tests and validated Compose startup. All four scheduled local tasks passed on their first attempts against a real synthetic Delta lake. |
+| [Dashboard](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139/job/156492474054) | Offline Chrome, eight widths from 320 to 1,366 pixels, three views, keyboard month selection, reset, CSV checks, a negative month and an empty selection. |
+| [Security checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714523139/job/156492474241) | No Gitleaks finding in the available checkout history. No known vulnerabilities or adverse statuses in 107 locked Python distributions at scan time. [License inventory and limits](dependencies.md). |
 | Incremental selection | 2,198 identical selected rows from 210,000 inputs. Spark median 402.00 to 287.60 ms, DuckDB 40.18 to 38.65 ms. [Scope and individual timing samples](testing.md#measure-incremental-selection). |
 
-The first implementation measurements predate two additional groups of regressions. A later Windows run passed 193 tests with the documentation checks enabled (93.17% statement coverage). A [repeat CI run](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714003049) identified a transient HTTP failure while preparing Spark for the scheduler test. Maven downloads now have bounded retries, the same pinned digests on both hosts, and tests for interruptions and checksum rejection. Use the [branch checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml?query=branch%3Afeature%2Fretail-framework) for the latest revision. Python coverage includes unexecuted DAG statements. SQL, browser, container and SDK checks are separate evidence.
+A [repeat CI run](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/runs/50714003049) identified an HTTP failure while preparing Spark for the scheduler test. The corrected downloader uses up to three attempts, two hosts and the same pinned digest. All four mirror downloads matched their expected hashes. A separate local test deliberately returned HTTP 503 on the first request, then downloaded and verified Delta storage through the mirror. The current scheduler check succeeded.
+
+The reference checkout contains 164 paths. All 123 original paths remain, with 62 modifications and 41 additions. Local and GitHub file IDs matched. The source ZIP matched the same tree, allowing for the four PowerShell files with Windows line endings. A clean checkout from a verified Git bundle generated a byte-identical offline dashboard. The 12 setup and documentation checks passed on that checkout.
+
+Use the [branch checks](https://github.com/shivam1-dotcom/walmart-data-engineering/actions/workflows/checks.yml?query=branch%3Afeature%2Fretail-framework) for the latest revision. Python coverage includes unexecuted DAG statements. SQL, browser, container and SDK checks are separate evidence.
 
 ## Failure drills and limits
 
