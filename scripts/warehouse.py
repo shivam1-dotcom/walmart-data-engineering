@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -81,8 +82,28 @@ def dbt_environment(
     *,
     bronze_schema: str = DEFAULT_BRONZE,
     local_schema: str = DEFAULT_SCHEMA,
+    connection: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     env = os.environ.copy()
+    if connection is not None:
+        if target != "databricks":
+            raise ValueError("Explicit cloud configuration requires the Databricks target")
+        allowed = {
+            "DATABRICKS_HOST",
+            "DATABRICKS_HTTP_PATH",
+            "DATABRICKS_CATALOG",
+            "DBT_SCHEMA",
+            "RETAIL_BRONZE_SCHEMA",
+            "DATABRICKS_TOKEN",
+        }
+        if set(connection) != allowed:
+            raise ValueError("Unexpected or incomplete explicit dbt connection")
+        for key in list(env):
+            if key.startswith(("DATABRICKS_", "DBT_", "AWS_", "WALMART_", "RETAIL_")) or (
+                key == "DATABASE_URL"
+            ):
+                env.pop(key)
+        env.update(connection)
     env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
     env["DBT_USE_COLORS"] = "false"
     if target in {"check", "local"}:
@@ -107,7 +128,7 @@ def dbt_environment(
         )
     elif target == "databricks":
         config = Path(env.get("WALMART_RUNTIME_FILE") or ROOT / ".env")
-        values = dotenv_values(config, interpolate=False)
+        values = {} if connection is not None else dotenv_values(config, interpolate=False)
         for key in (
             "DATABRICKS_HOST",
             "DATABRICKS_HTTP_PATH",
@@ -118,7 +139,7 @@ def dbt_environment(
         ):
             if not env.get(key) and values.get(key):
                 env[key] = values[key]
-        workspace(env, unattended=bool(env.get("WALMART_RUNTIME_FILE")))
+        workspace(env, unattended=connection is not None or bool(env.get("WALMART_RUNTIME_FILE")))
         if env.get("DATABRICKS_TOKEN"):
             env["DBT_ENV_SECRET_DATABRICKS_TOKEN"] = env.pop("DATABRICKS_TOKEN")
     else:
@@ -144,6 +165,7 @@ def run_dbt(
     bronze_schema: str = DEFAULT_BRONZE,
     local_schema: str = DEFAULT_SCHEMA,
     profiles: Path | None = None,
+    connection: Mapping[str, str] | None = None,
 ) -> None:
     if step not in (*STEPS, "debug", "docs", "compile"):
         raise ValueError("Unknown dbt command")
@@ -154,7 +176,13 @@ def run_dbt(
     if step in STEPS:
         for pending in STEPS[STEPS.index(step) :]:
             invalidate(output, pending)
-    env = dbt_environment(target, database, bronze_schema=bronze_schema, local_schema=local_schema)
+    env = dbt_environment(
+        target,
+        database,
+        bronze_schema=bronze_schema,
+        local_schema=local_schema,
+        connection=connection,
+    )
     env["DBT_LOG_PATH"] = str(output / "logs")
     cli = [str(dbt), step]
     if step == "docs":

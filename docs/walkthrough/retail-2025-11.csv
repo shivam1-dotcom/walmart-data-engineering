@@ -1,0 +1,2 @@
+year,month,store_id,city,state,region,channel,orders,net_sales_usd,cost_usd,gross_profit_usd,units
+2025,11,10,"Seattle","WA","West","pickup",46,1916.28,1409.31,506.97,310

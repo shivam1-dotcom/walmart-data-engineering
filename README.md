@@ -9,13 +9,17 @@ Turn retail transactions into a tested sales warehouse and a self-contained dash
 
 **Independent project. No affiliation with or endorsement by Walmart.** All bundled customers, stores, products and sales are synthetic. The Walmart-themed dataset and the smaller Corner Market example demonstrate the same contracts.
 
-[Quick start](docs/quickstart.md) · [Configuration](docs/configuration.md) · [Data dictionary and ER diagram](docs/data-dictionary.md) · [Verification](docs/audit.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
+[Quick start](docs/quickstart.md) · [Configuration](docs/configuration.md) · [Data dictionary and ER diagram](docs/data-dictionary.md) · [Verification](docs/verification-results.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
 
 ![Offline sales report with monthly sales, category ranking, channels and store performance](docs/images/sales-overview.png)
 
 ## Preview without a database
 
-[Download the v0.1.0 offline dashboard](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.1.0/retail-dashboard.zip), extract the ZIP and open `retail-sales.html`. This standalone report contains synthetic aggregates. [Release notes and checksum](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.1.0) are available with the source.
+[Download the video · 3 min 9 sec](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-walkthrough.mp4) · [Get the offline tutorial](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-walkthrough.zip) · [Read the transcript](docs/walkthrough/transcript.md)
+
+Follow November pickup sales in Seattle from a filtered sales view to its CSV export and the checks behind the figures. Extract the tutorial ZIP and open **`index.html`** to watch by chapter, open the dashboard and compare your results with the included export. [Tutorial and captions](docs/walkthrough/README.md).
+
+[Download the v0.2.0 offline dashboard](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/download/v0.2.0/retail-dashboard.zip), extract the ZIP and open `retail-sales.html`. This standalone report contains synthetic aggregates. [Release notes and checksums](https://github.com/shivam1-dotcom/walmart-data-engineering/releases/tag/v0.2.0) are available with the source.
 
 ### Generate the same preview from source
 
@@ -109,6 +113,17 @@ The helper leaves its loopback PostgreSQL server running. Stop it without deleti
 
 A local run never needs paid infrastructure. [Databricks Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations) restricts networking and compute. The staged path avoids inbound connections to a laptop. Optional [S3 storage and requests](https://aws.amazon.com/s3/pricing/) can incur costs. Live cloud integration still requires environment-specific verification.
 
+## Verify a fresh synthetic run
+
+[Run the verification guide](docs/free-edition.md) to create a temporary loopback database, rebuild the complete fixture, replay Delta ingestion and compare every Gold row across SQL engines. With the Spark environment and local database ready, run the following in the activated virtual environment.
+
+```sh
+python -m deployment.local_run
+python -m deployment.cloud_run plan
+```
+
+[See the measured results](docs/verification-results.md). These commands stay local. Live verification requires a signed-in Free Edition workspace and an explicit confirmation. An optional S3 step checks the AWS Free account plan before accessing S3. The repository contains no cloud credentials or live deployment receipt.
+
 ## Verify the project
 
 ```sh
@@ -126,6 +141,7 @@ The default suite skips integrations that need a service. [Full tests and benchm
 .
 ├── .github/                 CI, dependency updates and contribution templates
 ├── .vscode/                 Interpreter guidance and project tasks
+├── deployment/              Isolated local verification and optional cloud checks
 ├── retail/                  Retailer profiles, CSV validation, CLI and releases
 ├── sql_source/              DDL, deterministic seed and independent checks
 ├── data/                    Synthetic lookups and ignored local outputs

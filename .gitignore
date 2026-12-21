@@ -84,6 +84,7 @@ data/custom/
 *.csv
 !data/lookups/*.csv
 !examples/corner-market/csv/*.csv
+!docs/walkthrough/retail-2025-11.csv
 coverage.xml
 coverage.json
 junit.xml

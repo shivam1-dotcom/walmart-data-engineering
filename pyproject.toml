@@ -1,6 +1,6 @@
 [project]
 name = "walmart-data-engineering"
-version = "0.1.0"
+version = "0.2.0"
 description = "Configurable retail ingestion, dimensional history, reconciliation and offline BI."
 license = "MIT"
 readme = "README.md"
@@ -55,7 +55,7 @@ addopts = "-ra"
 "tests/**/*.py" = ["S101"]
 
 [tool.coverage.run]
-source = ["retail", "databricks_notebooks", "scripts", "sql_source", "airflow/dags"]
+source = ["deployment", "retail", "databricks_notebooks", "scripts", "sql_source", "airflow/dags"]
 relative_files = true
 
 [tool.coverage.report]

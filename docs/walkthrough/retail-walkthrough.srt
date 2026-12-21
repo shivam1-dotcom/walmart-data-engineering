@@ -1,0 +1,164 @@
+1
+00:00:00,520 --> 00:00:04,664
+How much did one Seattle store sell
+through pickup orders in November?
+
+2
+00:00:04,983 --> 00:00:08,722
+Let’s find the answer, then check
+the numbers against the pipeline.
+
+3
+00:00:09,413 --> 00:00:13,216
+Download the dashboard ZIP from
+the GitHub release and extract it.
+
+4
+00:00:13,550 --> 00:00:18,398
+Open retail-sales.html in your
+browser. It works offline.
+
+5
+00:00:19,080 --> 00:00:23,736
+The Sales tab starts with a full year
+of synthetic data from twelve stores.
+
+6
+00:00:24,050 --> 00:00:30,690
+Only completed orders count toward
+revenue. Here, that’s 18,806 baskets.
+
+7
+00:00:31,017 --> 00:00:36,611
+Divide net sales by those baskets
+and you get $44.10 per order.
+
+8
+00:00:37,080 --> 00:00:41,501
+November is the tallest bar. Hover
+over it to see the exact amount.
+
+9
+00:00:42,083 --> 00:00:48,190
+Click it to filter the totals.
+November brought in just under $123,000.
+
+10
+00:00:48,517 --> 00:00:52,895
+Choose West under Region. The store
+list now shows only that region.
+
+11
+00:00:53,450 --> 00:00:58,682
+Select Seattle, store ten.
+That leaves 256 completed orders.
+
+12
+00:00:59,250 --> 00:01:01,303
+Now switch the channel to Pickup.
+
+13
+00:01:01,883 --> 00:01:09,142
+Those 46 orders brought in $1,916.28 after discounts.
+
+14
+00:01:09,483 --> 00:01:13,585
+The chart on the right keeps the
+other channels visible for comparison.
+
+15
+00:01:14,047 --> 00:01:17,785
+Click Export CSV to save just the filtered results.
+
+16
+00:01:18,350 --> 00:01:23,817
+The file has one summary row for Seattle
+pickup, including sales, cost and profit.
+
+17
+00:01:24,480 --> 00:01:28,453
+Reset the filters to bring back the
+full year and all twelve stores.
+
+18
+00:01:28,783 --> 00:01:34,933
+Scroll down. Electronics leads
+by sales, with over $176,000.
+
+19
+00:01:35,250 --> 00:01:40,610
+Switch to Units and grocery takes the
+lead, with more than 43,000 items.
+
+20
+00:01:41,080 --> 00:01:47,400
+For a different question, open Profitability. How
+much did the stores keep after merchandise costs?
+
+21
+00:01:47,950 --> 00:01:54,953
+Subtract the cost of goods from net sales
+and you get about $233,000 in gross profit.
+
+22
+00:01:55,283 --> 00:02:00,217
+That’s a 28.1% gross margin, before operating expenses.
+
+23
+00:02:00,550 --> 00:02:07,873
+Compare the margins below. Electronics earned about
+31 cents per sales dollar. Grocery earned about 26.
+
+24
+00:02:08,313 --> 00:02:12,031
+Open Pipeline to check the
+saved build behind the report.
+
+25
+00:02:12,583 --> 00:02:18,029
+Spark loads seven source tables into Delta
+Lake. This first layer is called Bronze.
+
+26
+00:02:18,350 --> 00:02:22,238
+Two snapshots preserve changes
+to customer and product records.
+
+27
+00:02:22,550 --> 00:02:27,590
+dbt cleans the records in Silver
+and builds the sales tables in Gold.
+
+28
+00:02:27,917 --> 00:02:31,741
+All 125 data tests passed on this build.
+
+29
+00:02:32,083 --> 00:02:36,953
+See the zeros in the Written column?
+This repeat run found no new rows to write.
+
+30
+00:02:37,283 --> 00:02:42,302
+The order table explains why only
+completed baskets contributed to sales.
+
+31
+00:02:42,617 --> 00:02:49,726
+All 80,951 order lines matched across
+the fact table and the reporting table.
+
+32
+00:02:50,050 --> 00:02:55,794
+These checks describe a saved local run. The
+report doesn’t monitor live cloud services.
+
+33
+00:02:56,480 --> 00:03:02,096
+On a smaller screen the same controls stack
+vertically. Tap November to get the same result.
+
+34
+00:03:02,780 --> 00:03:07,735
+Try another store, export your selection,
+and compare its margin with Seattle’s.

@@ -110,16 +110,21 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/modules" CHROME_PATH
           CHROME_PATH=$(command -v google-chrome)
           node tests/dashboard.cjs ".local/retail/corner-market/$release/retail-sales.html"
-      - name: Collect the tested synthetic dashboard
+      - name: Build and verify the release archives
         run: |
-          mkdir "$RUNNER_TEMP/retail-preview"
-          cp LICENSE data/generated/retail-sales.html "$RUNNER_TEMP/retail-preview/"
-      - name: Archive the standalone report
+          python -m scripts.package_release "$RUNNER_TEMP/retail-release"
+          cd "$RUNNER_TEMP/retail-release"
+          sha256sum --check SHA256SUMS
+          unzip -tq retail-dashboard.zip
+          unzip -tq retail-walkthrough.zip
+          unzip -p retail-walkthrough.zip retail-walkthrough.mp4 | cmp - retail-walkthrough.mp4
+      - name: Archive only the seven verified downloads
         id: preview
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: retail-dashboard
-          path: ${{ runner.temp }}/retail-preview/
+          name: retail-release
+          path: ${{ runner.temp }}/retail-release/
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
 
@@ -246,12 +251,12 @@ jobs:
         run: uv audit --locked
 
   publish:
-    name: Publish the approved v0.1.0 dashboard and source release
+    name: Publish the approved v0.2.0 walkthrough and dashboard
     needs: [quality, dashboard, portable, compose, security]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'shivam1-dotcom/walmart-data-engineering' &&
-      startsWith(github.event.head_commit.message, 'Publish retail release v0.1.0')
+      startsWith(github.event.head_commit.message, 'Publish retail release v0.2.0')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -269,32 +274,47 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.1.0
+          tag=v0.2.0
           test "${MESSAGE%%$'\n'*}" = "Publish retail release $tag"
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq 'length')" = 0
           [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
           [[ "${DIGEST#sha256:}" =~ ^[a-f0-9]{64}$ ]]
-          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > retail-dashboard.zip
-          printf '%s  retail-dashboard.zip\n' "${DIGEST#sha256:}" > SHA256SUMS
-          sha256sum -c SHA256SUMS
-          test "$(unzip -Z1 retail-dashboard.zip | sort)" = $'LICENSE\nretail-sales.html'
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > tested.zip
+          printf '%s  tested.zip\n' "${DIGEST#sha256:}" | sha256sum --check -
+          files=(retail-dashboard.zip retail-walkthrough.zip retail-walkthrough.mp4
+                 retail-walkthrough.srt retail-walkthrough.vtt transcript.md)
+          printf '%s\n' "${files[@]}" SHA256SUMS | LC_ALL=C sort > expected.txt
+          unzip -Z1 tested.zip | LC_ALL=C sort | cmp - expected.txt
+          for name in "${files[@]}" SHA256SUMS; do
+            unzip -p tested.zip "$name" > "$name"
+            test -s "$name"
+          done
+          sha256sum "${files[@]}" | cmp - SHA256SUMS
+          unzip -p retail-walkthrough.zip retail-walkthrough.mp4 | cmp - retail-walkthrough.mp4
           gh api "repos/$GH_REPO/contents/pyproject.toml?ref=$GITHUB_SHA" --jq .content | base64 -d > metadata.toml
           test "v$(python3 -I -c 'import tomllib; print(tomllib.load(open("metadata.toml","rb"))["project"]["version"])')" = "$tag"
           url="https://github.com/$GH_REPO"
+          downloads="$url/releases/download/$tag"
           cat > notes.md <<EOF
-          **First public release of the retail data engineering framework.**
+          **[Download the narrated walkthrough]($downloads/retail-walkthrough.mp4)** · 3 min 9 sec · English
 
-          Download **retail-dashboard.zip**, extract it and open **retail-sales.html** in a browser. Select November to see how one month changes sales, profit and completed orders. No account, database or web server is required. SHA256SUMS covers the dashboard archive.
+          Follow 46 November pickup orders in Seattle from the dashboard filters to a CSV export. See how the pipeline checks the \$1,916.28 in net sales against the underlying records.
 
-          - Explore 20,000 synthetic orders with filters, a profit view, pipeline diagnostics and CSV export.
-          - Build the smaller Corner Market example from seven CSVs with DuckDB and dbt. Replay it to verify zero duplicate writes.
-          - Run PostgreSQL, Spark, Delta Lake and Airflow locally to practice incremental ingestion, historical dimensions and recovery.
+          ### Try it offline
 
-          [Quick start]($url/blob/$tag/docs/quickstart.md) · [Changes and upgrade notes]($url/blob/$tag/CHANGELOG.md) · [Verification run]($url/actions/runs/$GITHUB_RUN_ID)
+          - [Complete tutorial ZIP]($downloads/retail-walkthrough.zip) includes the video, ten chapters, transcript, captions, example CSV and dashboard. Extract the folder and open **index.html**.
+          - [Dashboard only]($downloads/retail-dashboard.zip) opens as **retail-sales.html** after extraction.
+          - [Transcript]($url/blob/$tag/docs/walkthrough/transcript.md) · [SRT captions]($downloads/retail-walkthrough.srt) · [WebVTT captions]($downloads/retail-walkthrough.vtt) · [SHA-256 checksums]($downloads/SHA256SUMS)
 
-          The dashboard shows a saved run. Live S3 and Databricks deployments were outside release validation. This independent MIT-licensed project uses synthetic data and has no affiliation with Walmart.
+          ### Verify the pipeline
+
+          Rebuild 20,000 synthetic orders in an isolated PostgreSQL database, replay Delta ingestion and compare the six Gold tables across SQL engines. The optional provider runner adds dedicated sign-in profiles, a Free account plan check for S3 and remote replay checks.
+
+          [Quick start]($url/blob/$tag/docs/quickstart.md) · [Verification guide]($url/blob/$tag/docs/free-edition.md) · [Measured results]($url/blob/$tag/docs/verification-results.md) · [Release checks]($url/actions/runs/$GITHUB_RUN_ID) · [Changes since v0.1.0]($url/compare/v0.1.0...$tag)
+
+          The dashboard shows a saved local run. Live AWS and Databricks deployment remains unverified. This independent MIT-licensed project has no affiliation with Walmart.
           EOF
-          gh release create "$tag" --repo "$GH_REPO" --target "$GITHUB_SHA" \
-            --title "Retail data engineering framework $tag" --notes-file notes.md \
-            retail-dashboard.zip SHA256SUMS
+          gh release create "$tag" --repo "$GH_REPO" --target "$GITHUB_SHA" --latest \
+            --title "Retail data engineering framework $tag · Video walkthrough and verification" \
+            --notes-file notes.md "${files[@]}" SHA256SUMS
